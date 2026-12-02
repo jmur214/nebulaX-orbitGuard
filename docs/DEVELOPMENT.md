@@ -72,6 +72,9 @@ Set in `.env` at repo root.
 |---|---|---|
 | `DATABASE_URL` | `postgresql+asyncpg://admin:nebulax_secret@nebulax-db:5432/nebulax_core` | Postgres connection |
 | `REDIS_URL` | `redis://nebulax-bus:6379/0` | Redis pub/sub + orbit cache |
+| `SPACECRAFT_HOST` | — | Hostname of the Astra-1 cFS command interface for mission control and the red command-link attack (`nebulax-spacecraft` in compose). Unset = no spacecraft. |
+| `ASTRA1_TLE_LINE1` / `ASTRA1_TLE_LINE2` | shipped LEO TLE | Override Astra-1's orbit (e.g. a Landsat 9 TLE from CelesTrak). |
+| `GROUND_STATION_LAT`/`LON`/`NAME` | Madrid 40.43,-3.70 | Astra-1's downlink ground station for contact windows. Use a polar site (e.g. Svalbard) with a polar TLE. |
 | `GROUND_TRUTH_TOKEN` | `nebulax-lab-truth-token` | Shared secret for the ground-truth stream (`/truth/*`). Given to core-api, red services and the dashboard server — never to blue services. Override in `.env` for anything beyond local use. |
 | `EVENT_RETENTION_DAYS` | `7` | Auto-prune events older than N days. **Set to `0` to disable** (unbounded growth, original behavior). |
 | `SQL_ECHO` | `false` | Set `true` to log every SQL statement (very noisy). |

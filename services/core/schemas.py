@@ -20,6 +20,9 @@ class EventType(str, Enum):
     SATELLITE_PASS = "SATELLITE_PASS"
     RF_SIGNAL_CAPTURED = "RF_SIGNAL_CAPTURED"
     FINGERPRINT_UPDATE = "FINGERPRINT_UPDATE"
+    # Spacecraft operations (mission control <-> Astra-1 flight software)
+    SPACECRAFT_TELEMETRY = "SPACECRAFT_TELEMETRY"  # evidence: health + orbit summary
+    COMMAND_SENT = "COMMAND_SENT"                  # evidence: an authorized command
     # Cyber
     SSH_AUTH_FAIL = "AUTH_FAILURE" # Standardized name
     AUTH_FAILURE = "AUTH_FAILURE"   # Alias for flexibility

@@ -32,12 +32,15 @@ Recent overhaul (2026-05-15/16) reduced the resource footprint and fixed the lon
 | Old Phase 2/3 (DEFCON fix, dashboard polish) | ↪ Superseded | Folded into the new direction in [VISION.md](VISION.md): per-role scoreboards replace the shared DEFCON |
 | Vision agreed | ✅ 2026-12-02 | [VISION.md](VISION.md): adaptive red vs. evidence-driven blue, cFS satellite (build+boot verified in a Linux container), RTL-SDR, cloud-hosted lab |
 | Build step 1 — realism foundation | ✅ Done 2026-12-02 | Evidence vs. ground-truth streams enforced by core; red reports to ground truth; blue sentinel correlates evidence only; real Suricata sensor with pcap-replay CI; truthful honeypot; 9 random generators retired to `legacy` |
-| Build step 2 — cFS satellite + mission control | ⏳ Next | Containerize the verified cFS build, orbit tied to a real TLE |
+| Build step 2 — cFS satellite + mission control | ✅ Done 2026-12-02 | Astra-1 runs real NASA cFS; mission control commands it over CCSDS, decodes telemetry, flies a real orbit with contact windows, and catches unauthorized commands from telemetry. CI boots the real flight software. |
+| Build step 3 — role dashboards + scoring | ⏳ Next | Per-role views and scoreboards (VISION.md) |
 
 ## Recent changes
 
 See [../CHANGELOG.md](../CHANGELOG.md) for the full log. Last ~5 entries:
 
+- **2026-12-02** — Build step 2: Astra-1 flight computer on real NASA cFS (pinned, containerized); Astra-1 Mission Control (CCSDS commanding, telemetry decode, real orbit + contact windows, unauthorized-command detection from the command counter); red command-link attack (T0855); CI `spacecraft` job boots the real flight software. The cyber→space link is live.
+- **2026-12-02** — Build step 1: evidence vs. ground-truth streams; red reports to ground truth; blue detects from evidence; real Suricata network sensor; truthful honeypot; random generators retired.
 - **2026-06-12** — Overhaul Phase 1: GitHub Actions CI (lint, tests, real-Postgres migration check, compose validation, dashboard build); 34-test pytest suite for core-api; Alembic migrations replace startup `create_all`; every `requirements.txt` fully pinned; ruff correctness lint clean; fixed NaN-orbit bug for malformed TLEs.
 - **2026-06-12** — Overhaul Phase 0: removed unused root `de421.bsp` (+`.download`), untracked the auto-generated Cesium dist (~35 MB total off the index), and archived the stale Dec-2025 root `NebulaX_*.md` docs into tracked `archive/2025-12/`. `docs/` is now the single canonical doc set.
 - **2026-05-16** — Documentation system landed: docs/README.md hub, PROJECT/STATUS/ROADMAP/PROJECT_MAP/DEVELOPMENT created; root README rewritten to point at docs/.

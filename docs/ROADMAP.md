@@ -8,9 +8,10 @@ Replaces `NebulaX_Master_Plan.md` (Dec 2025). Loose buckets, not a Gantt chart �
 
 > **Direction changed 2026-12-02 — see [VISION.md](VISION.md).** The build order there supersedes the old Phase 2 (DEFCON reconciliation) and Phase 3 (dashboard polish).
 
-- **Build step 2 — cFS satellite + mission control in the cloud lab.** Containerize the verified cFS build (needs `fs.mqueue.msg_max=256`), tie its orbit to a real TLE.
+- **Build step 3 — per-role dashboards and scoreboards.** Red / Blue / Space Ops / Director views, each with its own score (VISION.md).
 - **Smoke-test the resource overhaul end-to-end.** Build the shared base, build every service against it, confirm nothing regressed. Concretely: `./scripts/build_base.sh && docker compose --profile full build && docker compose --profile minimal up` should yield a working `/space` with country-attributed satellites.
 
+> Done in build step 2 (2026-12-02): Astra-1 on real NASA cFS (pinned, containerized), mission control (CCSDS commanding, telemetry decode, real orbit + contact windows, unauthorized-command detection), red command-link attack, CI boots the real flight software.
 > Done in build step 1 (2026-12-02): evidence vs. ground-truth streams, red → ground truth, evidence-only blue sentinel, Suricata `net-sensor` with pcap-replay CI, truthful honeypot, fakes retired to `legacy`.
 > Done in Phase 0 (2026-06-12): removed unused root `de421.bsp`/`.download`, untracked the regenerated Cesium dist, archived the Dec-2025 root docs to `archive/2025-12/`.
 > Done in Phase 1 (2026-06-12): GitHub Actions CI, 34-test core-api pytest suite, Alembic migrations, fully pinned requirements, ruff lint baseline. See [../TESTING.md](../TESTING.md).

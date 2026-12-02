@@ -86,6 +86,7 @@ automatically if `suricata` isn't installed.
 - **Lint** — `ruff check .` (correctness rules only; config in `ruff.toml`)
 - **Core API tests** — the pytest suite above (incl. evidence/ground-truth isolation)
 - **Blue team detections** — correlation rules + Suricata pcap replay
+- **Spacecraft** — mission-control unit tests, plus a live integration that builds and boots real NASA cFS and verifies command/telemetry and unauthorized-command detection
 - **Migrations** — `alembic upgrade head` against a real Postgres 15 service
   container (fresh + idempotency + schema sanity check)
 - **Compose validation** — `docker compose config` for both compose files

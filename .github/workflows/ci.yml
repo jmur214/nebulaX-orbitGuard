@@ -114,6 +114,37 @@ jobs:
       # attacks must be detected, benign traffic must stay quiet.
       - run: python -m pytest -q -rs services/blue-team/suricata-sensor/tests
 
+  spacecraft:
+    name: Spacecraft (cFS build + mission-control integration)
+    runs-on: ubuntu-latest
+    env:
+      CFS_COMMIT: 52d6b2ba732efdebce99302cf99001bb2aae12d2
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - run: pip install -r services/space-guard/mission-control/requirements.txt pytest==9.0.3
+      # Mission-control unit tests (command encode, telemetry decode on real
+      # captured packets, unplanned-command detector, orbit).
+      - run: python -m pytest -q services/space-guard/mission-control/tests -k "not integration"
+
+      - name: Build NASA cFS (pinned)
+        run: |
+          sudo apt-get update && sudo apt-get install -y build-essential cmake git
+          git clone https://github.com/nasa/cFS.git /tmp/cfs
+          cd /tmp/cfs
+          git checkout "$CFS_COMMIT"
+          git submodule update --init --recursive
+          make native_std.prep
+          make -j"$(nproc)" native_std.install
+      - name: Raise POSIX mqueue depth (cFS needs > default 10)
+        run: sudo sysctl -w fs.mqueue.msg_max=256
+      - name: Boot cFS and run the live command/telemetry integration
+        env:
+          CFS_EXE_DIR: /tmp/cfs/build-native_std/exe/cpu1
+        run: python -m pytest -q -rs services/space-guard/mission-control/tests/test_integration_cfs.py
+
   compose-validate:
     name: Validate docker-compose files
     runs-on: ubuntu-latest

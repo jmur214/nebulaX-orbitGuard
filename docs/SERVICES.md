@@ -86,6 +86,40 @@ Next.js 14 frontend with Cesium.js integration. Polls `GET /events/recent` every
 
 For comprehensive documentation of the space domain, see [ORBITGUARD.md](ORBITGUARD.md).
 
+### spacecraft (Astra-1 flight computer)
+
+**Container:** `nebulax-spacecraft`
+**Profile:** `space`, `full`
+**Software:** NASA cFS (real flight-software framework), pinned to commit `52d6b2b`
+
+Runs the cFS demo build: CFE core plus the lab apps. Commands arrive on UDP
+`1234` (CI_LAB), telemetry leaves on UDP `2234` (TO_LAB). Must run with
+`fs.mqueue.msg_max=256` (set in compose). The command port is unauthenticated —
+a documented cFS-demo property and the weakness the command-link attack targets.
+See `services/space-guard/spacecraft-cfs/README.md`.
+
+### mission-control (Astra-1 Mission Control)
+
+**Container:** `nebulax-mission-control`
+**Port:** `8001` (operator API)
+**Profile:** `space`, `full`
+
+Commands the spacecraft over CCSDS (NASA MiniCmdUtil packet layout), decodes its
+housekeeping telemetry, flies Astra-1's **real orbit** (SGP4 over a current TLE)
+and computes ground-station contact windows. Reconciles the spacecraft's
+executed-command counter against the commands it authorized: any excess means an
+**unauthorized command** — surfaced as a CRITICAL evidence event
+(`THREAT_DETECTED`, MITRE ATT&CK ICS **T0855**) from telemetry alone.
+
+**Events published (evidence):** `SPACECRAFT_TELEMETRY` (health + orbit),
+`COMMAND_SENT` (authorized commands), `THREAT_DETECTED` (unauthorized command).
+
+**Operator API:** `GET /status`, `GET /commandlog`, `POST /command {"type":"noop"}`.
+
+**Tested:** command encode / telemetry decode against real captured packets, the
+detector, the orbit, and a gated live integration that boots real cFS (CI job
+`spacecraft`).
+
 ### space-tracker
 
 **Container:** `nebulax-space-tracker`
@@ -150,7 +184,7 @@ Simulates a software-defined radio receiver monitoring the UHF satellite downlin
 
 ### attack-engine
 
-> Reports to **ground truth** (`/truth/ingest`): an `ATTACK_ACTION` (or `EXPLOIT_SUCCESS`) per action with technique, outcome and attempt count. SSH guessing runs in bursts (`BRUTE_FORCE_BURST`, default 8).
+> Reports to **ground truth** (`/truth/ingest`): an `ATTACK_ACTION` (or `EXPLOIT_SUCCESS`) per action with technique, outcome and attempt count. SSH guessing runs in bursts (`BRUTE_FORCE_BURST`, default 8). With `SPACECRAFT_HOST` set (the `full`/`space` profiles), it can also send an unauthorized command to Astra-1's command link (ATT&CK ICS **T0855**) — the cyber→space attack mission control detects.
 
 **Container:** `nebulax-red-attacker`
 **Profile:** `red`, `full`

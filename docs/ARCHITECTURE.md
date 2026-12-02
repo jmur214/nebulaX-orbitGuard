@@ -102,8 +102,27 @@ http://{CORE_HOST}:8000/events/ingest
 | `8080` | `nebulax-target-web` | Vulnerable Flask portal (→ internal :5000) |
 | `5001` | `nebulax-ground-sim` | Ground station (→ internal :5000) |
 | `2222` | `nebulax-honeypot` | SSH honeypot |
+| `8001` | `nebulax-mission-control` | Astra-1 Mission Control operator API |
 | `5432` | `nebulax-db` | PostgreSQL |
 | `6379` | `nebulax-bus` | Redis |
+
+### Space segment (Astra-1)
+
+The satellite (`nebulax-spacecraft`) runs real NASA cFS flight software.
+Mission control (`nebulax-mission-control`) is the only authorized commander and
+talks to it directly over UDP — **not** through the Core API event bus:
+
+```
+mission-control  --CCSDS command-->  spacecraft (cFS)   UDP 1234 (CI_LAB)
+mission-control  <--telemetry-----   spacecraft (cFS)   UDP 2234 (TO_LAB)
+```
+
+Mission control summarizes what it learns (health, orbit, authorized commands,
+unauthorized-command alerts) into the **evidence** stream like any other sensor.
+Because it knows exactly how many commands it authorized, an attacker who reaches
+the spacecraft's command port from a compromised ground host shows up as an
+unexplained rise in the spacecraft's executed-command counter — detected from
+telemetry, never from the attacker's packet.
 
 ---
 

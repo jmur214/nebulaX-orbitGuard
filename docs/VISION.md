@@ -84,7 +84,7 @@ There is no fixed list of scenarios. Each side is an agent that reacts to the ot
 
 ### Example campaigns (illustrative, not a menu)
 
-- **Unauthorized commanding** — red's goal is to disrupt imaging by getting a command to the satellite. The signature cross-domain moment: the director's timeline links a ground-network intrusion to an unplanned change in orbit or attitude.
+- **Unauthorized commanding** *(core loop built 2026-12-02)* — red reaches Astra-1's command port and sends an unauthorized command; mission control detects it as an unexplained jump in the spacecraft's command counter, without ever seeing red's packet. The signature cross-domain moment: the director's timeline links a ground-network intrusion to an unplanned spacecraft command.
 - **Customer terminal outage** — inspired by the Feb 2022 Viasat KA-SAT incident, where the satellite was untouched but customer modems were knocked offline via the ground segment.
 - **Ransomware vs. a real pass** — the mission-planning system is encrypted shortly before a real upcoming pass; recovery is a race against orbital mechanics, and the cost is measured in passes missed.
 - **Interference as a distraction** — simulated link interference (never real transmission) draws attention while the real activity happens elsewhere.

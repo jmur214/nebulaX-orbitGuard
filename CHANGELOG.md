@@ -2,6 +2,44 @@
 
 Notable changes to NebulaX/OrbitGuard, newest first. For current state, see [docs/STATUS.md](docs/STATUS.md); for the future, see [docs/ROADMAP.md](docs/ROADMAP.md).
 
+## 2026-12-02 — Build step 2: cFS satellite + mission control
+
+The cyber->space link is live, proven against real flight software.
+
+- **Astra-1 flight computer (`spacecraft`).** Containerizes NASA cFS — the
+  open-source flight-software framework used on real missions — pinned to commit
+  `52d6b2b`. Boots to CFE OPERATIONAL headless; commands on UDP 1234, telemetry
+  on UDP 2234. Runs with `fs.mqueue.msg_max=256` (compose sysctl).
+- **Astra-1 Mission Control (`mission-control`).** Commands the spacecraft over
+  CCSDS (NASA MiniCmdUtil packet layout), decodes housekeeping telemetry, flies a
+  real SGP4 orbit with ground-station contact windows, and exposes an operator
+  API (`/status`, `/commandlog`, `/command`). Forwards health + authorized
+  commands to the evidence stream.
+- **Unauthorized-command detection (the thesis).** Mission control reconciles the
+  spacecraft's executed-command counter (telemetry) against the commands it
+  authorized. Any excess is an unauthorized command -> CRITICAL `THREAT_DETECTED`
+  (MITRE ATT&CK ICS **T0855**), detected from telemetry alone — it never sees the
+  attacker's packet. Mirrors the evidence-vs-ground-truth principle in orbit.
+- **Red command-link attack.** `attack-engine` gains an `attack_satellite()`
+  action (when `SPACECRAFT_HOST` is set): sends an unauthorized command to
+  Astra-1's command port (a compromised-ground-host stand-in), logged to ground
+  truth (T0855). cFS's command port is unauthenticated by design in the demo
+  build — a realistic weak command link, and the hardening target.
+- **Real orbit.** Astra-1 flies a real LEO TLE (shipped default; override with a
+  Landsat 9 TLE via env). Contact windows over a configurable ground station.
+- **Core.** New event types `SPACECRAFT_TELEMETRY`, `COMMAND_SENT`.
+- **CI.** New `spacecraft` job builds cFS from source at the pinned commit, raises
+  the mqueue limit, boots the real flight software, and runs the live
+  integration: authorized command reconciles cleanly, injected command is caught.
+- **Verified locally against live cFS:** 18 mission-control unit tests (command
+  encode, telemetry decode on real captured packets, detector, orbit) + the live
+  integration (downlink up, 1 authorized vs 2 unauthorized -> alert, 2
+  unexplained). The flight log showed exactly 3 NO-OP executions.
+- **Not yet verified:** the two Docker image builds and the full `--profile full`
+  stack on a real Docker daemon (none in the dev container). CI builds cFS
+  natively and the integration proves the command/telemetry path; the image
+  builds are first-run checks on `docker compose --profile full up`.
+
 ## 2026-12-02 — Build step 1: realism foundation
 
 - **Two streams on the bus.** New `events.channel` column (migration `0002`, backfills legacy `red.*` rows to ground truth). `POST /events/ingest` + `GET /events/recent` are **evidence**; `POST /truth/ingest` + `GET /truth/recent` are **ground truth**, gated by `X-Truth-Token` (`GROUND_TRUTH_TOKEN`). Core rejects `red.*` origins on the evidence endpoint (403).
