@@ -24,6 +24,7 @@ This repo has a **documentation system** at [`docs/`](docs/), not a doc pile. St
 |---|---|
 | What this project is | [docs/PROJECT.md](docs/PROJECT.md) |
 | Where things are right now | [docs/STATUS.md](docs/STATUS.md) |
+| Where it's headed (north star) | [docs/VISION.md](docs/VISION.md) |
 | Where it's going | [docs/ROADMAP.md](docs/ROADMAP.md) |
 | What every folder/file does | [docs/PROJECT_MAP.md](docs/PROJECT_MAP.md) |
 | The space-domain centerpiece | [docs/ORBITGUARD.md](docs/ORBITGUARD.md) |

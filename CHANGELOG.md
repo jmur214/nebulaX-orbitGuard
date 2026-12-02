@@ -2,6 +2,15 @@
 
 Notable changes to NebulaX/OrbitGuard, newest first. For current state, see [docs/STATUS.md](docs/STATUS.md); for the future, see [docs/ROADMAP.md](docs/ROADMAP.md).
 
+## 2026-12-02
+
+### New direction — [docs/VISION.md](docs/VISION.md)
+- **Audit finding:** five services (`c2-beacon`, `apt-emulator`, `ids-suricata`, `edr-agent`, `rf-receiver`) post random events on a timer, and blue's `detection-engine`/`net-watchdog` "detect" by reading red's own reports off `/events/recent`. Space and cyber never interact. This is why the project felt like a game.
+- **Agreed direction:** an open-ended cat-and-mouse range. An adaptive red operator (goals, ATT&CK/SPARTA-tagged technique library, adversary profiles) attacks a realistic satellite operator ("Astra Dynamics"); blue detects from evidence only and takes real response actions; the director/white cell holds ground truth and scores. Four roles, four distinct scoreboards — replaces the shared DEFCON.
+- **NASA cFS verified:** built (~44 s, 4 cores) and booted to `OPERATIONAL` headless in a plain Linux container, with CF, CI_LAB, TO_LAB, CS, DS, FM, HK, HS, LC, MD, SC, SCH_LAB, SBN, SAMPLE_APP loaded. Requires `fs.mqueue.msg_max=256` (default 10 causes `OS_QueueCreate errno 22`).
+- **RTL-SDR plan:** V4 (or V3) + Raspberry Pi, receive-only — ADS-B GNSS-interference detection, scheduled satellite pass capture, record & replay. Pi pushes decoded events to the cloud-hosted lab.
+- Old Phase 2 (DEFCON reconciliation) and Phase 3 (dashboard polish) superseded; ROADMAP/STATUS updated.
+
 ## 2026-06-12
 
 ### Project overhaul — Phase 1 (engineering foundation)
