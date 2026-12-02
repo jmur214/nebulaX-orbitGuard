@@ -105,7 +105,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-      - name: Install Suricata (Ubuntu package, 7.x)
+      - name: Install Suricata (Ubuntu package; ruleset verified on 7.0.3 and 8.0.3)
         run: sudo apt-get update && sudo apt-get install -y suricata && suricata -V
       - run: pip install pytest==9.0.3 requests==2.31.0
       # Correlation rules over evidence (pure logic)
