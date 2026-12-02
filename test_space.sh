@@ -8,7 +8,7 @@ export COMPOSE_HTTP_TIMEOUT=300
 export DOCKER_CLIENT_TIMEOUT=300
 
 echo "🚀 [SPACE MODE] Building NebulaX Space System..."
-echo "STARTING: Database, Core API, Dashboard, Space Tracker, Ground Station, RF Receiver"
+echo "STARTING: Database, Core API, Dashboard, Space Tracker, Ground Station"
 
 # Explicitly list the services we want to start
 docker compose up --build \
@@ -17,8 +17,7 @@ docker compose up --build \
     core-api \
     dashboard \
     space-tracker \
-    ground-station \
-    rf-receiver
+    ground-station
 
 # Cleanup on exit (Ctrl+C)
 echo ""

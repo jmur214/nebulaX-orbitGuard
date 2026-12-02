@@ -10,7 +10,8 @@ export default function RedTeam() {
     useEffect(() => {
         const fetchData = async () => {
             try {
-                const response = await axios.get(`/api/proxy/events/recent?limit=50&team=red`);
+                // Red's own actions are ground truth (server-side route attaches the token).
+                const response = await axios.get(`/api/truth/recent?limit=50`);
                 setEvents(response.data);
             } catch (error) {
                 console.error("Connection Error:", error);

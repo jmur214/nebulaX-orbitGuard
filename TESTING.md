@@ -66,11 +66,26 @@ Other microservices should grow their own suites over time:
 - **Location:** `tests/` directory within each service folder.
 - **Tools:** `pytest` (Python), `jest`/`vitest` (Next.js).
 
+### Blue-team detection tests
+
+```bash
+pip install pytest requests            # plus: apt-get install suricata
+python -m pytest services/blue-team/detection-engine/tests   # correlation rules (20)
+python -m pytest services/blue-team/suricata-sensor/tests    # shipper + pcap replay (10)
+```
+
+The Suricata tests replay real captured lab traffic
+(`services/blue-team/suricata-sensor/tests/pcaps/`) through the ruleset and
+assert exactly which rules fire: the attack and recon captures must be
+detected, and the benign capture must produce **zero** alerts. They skip
+automatically if `suricata` isn't installed.
+
 ## 3b. Continuous Integration
 
 `.github/workflows/ci.yml` runs on every PR and push to `main`:
 - **Lint** — `ruff check .` (correctness rules only; config in `ruff.toml`)
-- **Core API tests** — the pytest suite above
+- **Core API tests** — the pytest suite above (incl. evidence/ground-truth isolation)
+- **Blue team detections** — correlation rules + Suricata pcap replay
 - **Migrations** — `alembic upgrade head` against a real Postgres 15 service
   container (fresh + idempotency + schema sanity check)
 - **Compose validation** — `docker compose config` for both compose files

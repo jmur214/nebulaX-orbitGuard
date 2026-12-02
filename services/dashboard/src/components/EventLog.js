@@ -35,6 +35,12 @@ export default function EventLog({ events, title }) {
                                     <span className="bg-slate-800 text-slate-400 px-1 rounded text-[10px] border border-slate-700">
                                         {event.origin_module}
                                     </span>
+                                    {event.channel === 'ground_truth' && (
+                                        <span className="ml-1 bg-red-950 text-red-300 px-1 rounded text-[10px] border border-red-800"
+                                              title="What the adversary actually did. Defenders cannot see this stream.">
+                                            GROUND TRUTH
+                                        </span>
+                                    )}
                                 </td>
 
                                 {/* Event Type & Detail */}
@@ -56,8 +62,10 @@ export default function EventLog({ events, title }) {
                                         {event.event_type === 'NETWORK_FLOW' && `${event.payload?.bytes_out} bytes -> ${event.context?.related_ip}`}
                                         {event.event_type === 'COMMAND_EXECUTED' && `$ ${event.payload?.command}`}
                                         {event.event_type === 'TLE_UPDATE' && `SAT: ${event.payload?.sat_name}`}
+                                        {['ATTACK_ACTION', 'EXPLOIT_SUCCESS'].includes(event.event_type) &&
+                                            `${event.context?.mitre_attack_id || ''} ${event.payload?.details || ''} → ${event.payload?.outcome || ''}${event.payload?.attempts ? ` (${event.payload.attempts} attempts)` : ''}`}
                                         {/* Fallback for generic events */}
-                                        {!['VULN_REPORT', 'CREDENTIAL_CRACKED', 'AUTH_FAILURE', 'THREAT_DETECTED', 'NETWORK_FLOW', 'COMMAND_EXECUTED', 'TLE_UPDATE'].includes(event.event_type) &&
+                                        {!['VULN_REPORT', 'CREDENTIAL_CRACKED', 'AUTH_FAILURE', 'THREAT_DETECTED', 'NETWORK_FLOW', 'COMMAND_EXECUTED', 'TLE_UPDATE', 'ATTACK_ACTION', 'EXPLOIT_SUCCESS'].includes(event.event_type) &&
                                             JSON.stringify(event.payload).slice(0, 50)}
                                     </div>
                                 </td>

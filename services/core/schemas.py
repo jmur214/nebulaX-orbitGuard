@@ -34,6 +34,9 @@ class EventType(str, Enum):
     NETWORK_FLOW = "NETWORK_FLOW"
     FORENSIC_CASE = "FORENSIC_CASE"
     # Red Team
+    # Ground-truth record of one adversary action (technique executed, with
+    # outcome). Written to /truth/ingest only.
+    ATTACK_ACTION = "ATTACK_ACTION"
     FILE_ENCRYPTED = "FILE_ENCRYPTED"
     RANSOM_NOTE = "RANSOM_NOTE"
 

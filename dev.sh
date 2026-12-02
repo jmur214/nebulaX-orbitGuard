@@ -6,7 +6,7 @@
 # Dashboard cold-build: ~16 s native vs. ~273 s in Docker.
 #
 # Flags:
-#   --no-space        Skip space-tracker + ground-station + rf-receiver
+#   --no-space        Skip space-tracker + ground-station
 #   --no-tail         Don't follow backend logs at the end
 #   --auto-dashboard  Also start "npm run dev" in services/dashboard in the background
 #   --minimal         Use the docker-compose "minimal" profile (core + space only)
@@ -60,7 +60,7 @@ if [[ $USE_MINIMAL_PROFILE -eq 1 ]]; then
 else
     SERVICES=(postgres redis core-api)
     if [[ $INCLUDE_SPACE -eq 1 ]]; then
-        SERVICES+=(space-tracker ground-station rf-receiver)
+        SERVICES+=(space-tracker ground-station)
     fi
     echo -e "\n${GREEN}Starting: ${SERVICES[*]}${NC}"
     docker compose up -d "${SERVICES[@]}"
@@ -103,5 +103,5 @@ echo ""
 
 if [[ $FOLLOW_LOGS -eq 1 && $INCLUDE_SPACE -eq 1 ]]; then
     echo -e "${CYAN}📡 Following space-tracker logs (Ctrl+C to stop)...${NC}"
-    docker compose logs -f space-tracker rf-receiver
+    docker compose logs -f space-tracker
 fi

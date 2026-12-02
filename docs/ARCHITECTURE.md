@@ -8,6 +8,17 @@
 
 NebulaX is an event-driven microservices platform. Every one of its 26+ containerized services communicates through a single canonical pathway: a structured event is `POST`ed to the Core API, persisted to PostgreSQL, and made available to any consumer via a polling endpoint. There is no direct service-to-service communication. This design creates loose coupling, a unified audit trail, and a single source of truth for the game state engine and dashboard.
 
+### Two streams: evidence vs. ground truth
+
+Since 2026-12 the bus carries two separate streams (see [VISION.md](VISION.md)):
+
+| Stream | Written via | Read via | Who |
+|---|---|---|---|
+| **evidence** | `POST /events/ingest` | `GET /events/recent` | Anything a defender could observe: victim-side logs (honeypot, web app), network-sensor alerts, telemetry. Readable by all. |
+| **ground_truth** | `POST /truth/ingest` | `GET /truth/recent` | What the adversary actually did. Requires the `X-Truth-Token` header (`GROUND_TRUTH_TOKEN`). Red services write here; the director/scoring and red's own view read it. Blue services never have the token. |
+
+Core enforces the split: `red.*` modules are rejected (`403`) on the evidence endpoint, and `/events/recent` never returns ground-truth rows. Blue has to find attacks from evidence alone.
+
 Redis is present in the stack for pub/sub and is used as an optional caching layer for orbit path computation. The primary event transport is HTTP to the Core API.
 
 ---
@@ -105,23 +116,35 @@ http://{CORE_HOST}:8000/events/ingest
 ### Endpoints
 
 #### `POST /events/ingest`
-Ingest a structured event from any service. All services use this single endpoint.
+Ingest an **evidence** event (victim logs, sensor alerts, telemetry). `red.*` origins are rejected with `403`.
 
 **Request body:** Universal Event Schema (see below)
-**Response:** `{ "status": "ok", "id": "<uuid>" }`
+**Response:** `{ "status": "persisted", "event_id": "<uuid>", "db_record": "created", "channel": "evidence" }`
+
+---
+
+#### `POST /truth/ingest`
+Ingest a **ground-truth** event: something the adversary actually did. Requires header `X-Truth-Token: $GROUND_TRUTH_TOKEN` (`401` if wrong/missing, `503` if the server has no token configured).
+
+**Response:** same shape, `"channel": "ground_truth"`
+
+---
+
+#### `GET /truth/recent`
+Most recent ground-truth events, newest first. Same token requirement. Query: `limit` (1–1000, default 50).
 
 ---
 
 #### `GET /events/recent`
-Query the most recent events, optionally filtered by team or event type.
+Query the most recent **evidence** events, optionally filtered by team or excluding an event type. Ground-truth events are never returned.
 
 **Query parameters:**
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `limit` | int | 20 | Number of events to return |
-| `team` | string | — | Filter by `origin_module` prefix (e.g., `space`, `red`, `blue`) |
-| `event_type` | string | — | Filter by event type (e.g., `TLE_UPDATE`, `THREAT_DETECTED`) |
+| `limit` | int | 20 | Number of events to return (1–1000) |
+| `team` | string | — | Filter by `origin_module` prefix (`space`, `red`, `blue`) |
+| `exclude_type` | string | — | Exclude one event type (e.g., `TLE_UPDATE`) |
 
 **Response:** Array of event objects ordered by `timestamp DESC`
 
@@ -274,12 +297,14 @@ CREATE TABLE events (
     severity        TEXT        NOT NULL DEFAULT 'INFO',
     classification  TEXT        NOT NULL DEFAULT 'SIMULATION',
     context         JSONB,
-    payload         JSONB
+    payload         JSONB,
+    channel         TEXT        NOT NULL DEFAULT 'evidence'  -- 'evidence' | 'ground_truth'
 );
 
 CREATE INDEX idx_events_timestamp     ON events (timestamp DESC);
 CREATE INDEX idx_events_origin_module ON events (origin_module);
 CREATE INDEX idx_events_event_type    ON events (event_type);
+CREATE INDEX ix_events_channel        ON events (channel);
 ```
 
 The `context` and `payload` columns are JSONB, enabling efficient field-level queries:

@@ -12,6 +12,17 @@ CORE_API_URL = f"http://{CORE_HOST}:8000/events/ingest"
 HOST_KEY_PATH = 'server.key'
 SSH_PORT = 2222 # Internal port
 
+# Weak credentials this decoy server accepts (user:pass,user:pass). Everything
+# else is rejected, so the evidence it emits is truthful: a failure is a
+# failure, and a success means an attacker really got in.
+ACCEPTED_CREDENTIALS = {
+    tuple(pair.split(":", 1))
+    for pair in os.getenv(
+        "HONEYPOT_ACCEPT", "admin:admin,root:password,support:password123"
+    ).split(",")
+    if ":" in pair
+}
+
 # The "Fake" Filesystem
 FAKE_FILES = {
     "ls": "confidential_project_x.pdf  passwords.txt  salary_data.csv",
@@ -56,16 +67,22 @@ class HoneyServer(paramiko.ServerInterface):
         # LOG THE ATTEMPT
         print(f" [*] Auth Attempt: {username}:{password} from {self.client_ip}")
         
+        if (username, password) in ACCEPTED_CREDENTIALS:
+            log_event(
+                "AUTH_SUCCESS",
+                "CRITICAL",
+                {"username": username, "status": "ACCEPTED"},
+                self.client_ip
+            )
+            return paramiko.AUTH_SUCCESSFUL
+
         log_event(
-            "AUTH_FAILURE", # We log it as failure first for visibility
+            "AUTH_FAILURE",
             "LOW",
-            {"username": username, "password": password, "status": "ATTEMPT"},
+            {"username": username, "password": password, "status": "REJECTED"},
             self.client_ip
         )
-
-        # We accept EVERYTHING to trap them
-        # In a real simulation, you might only accept specific weak passwords
-        return paramiko.AUTH_SUCCESSFUL
+        return paramiko.AUTH_FAILED
 
     def get_allowed_auths(self, username):
         return 'password'
@@ -101,7 +118,6 @@ def handle_connection(client, addr):
             return
 
         # --- INTERACTIVE SHELL SIMULATION ---
-        log_event("AUTH_SUCCESS", "CRITICAL", {"msg": "Attacker gained shell access"}, ip)
         
         chan.send("Welcome to Ubuntu 22.04.2 LTS (GNU/Linux 5.15.0-60-generic x86_64)\r\n")
         chan.send("ASTRA DYNAMICS AUTHORIZED PERSONNEL ONLY\r\n\r\n")

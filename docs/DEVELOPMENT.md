@@ -72,6 +72,7 @@ Set in `.env` at repo root.
 |---|---|---|
 | `DATABASE_URL` | `postgresql+asyncpg://admin:nebulax_secret@nebulax-db:5432/nebulax_core` | Postgres connection |
 | `REDIS_URL` | `redis://nebulax-bus:6379/0` | Redis pub/sub + orbit cache |
+| `GROUND_TRUTH_TOKEN` | `nebulax-lab-truth-token` | Shared secret for the ground-truth stream (`/truth/*`). Given to core-api, red services and the dashboard server — never to blue services. Override in `.env` for anything beyond local use. |
 | `EVENT_RETENTION_DAYS` | `7` | Auto-prune events older than N days. **Set to `0` to disable** (unbounded growth, original behavior). |
 | `SQL_ECHO` | `false` | Set `true` to log every SQL statement (very noisy). |
 | `CORS_ORIGINS` | `http://localhost:3000` | Comma-separated allowed origins. `*` allows all. |

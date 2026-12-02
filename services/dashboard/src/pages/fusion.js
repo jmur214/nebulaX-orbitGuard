@@ -24,8 +24,16 @@ export default function FusionCenter() {
         const fetchData = async () => {
             try {
                 // 1. Fetch Log Events (Exclude high-frequency TLE noise)
-                const logResponse = await axios.get(`/api/proxy/events/recent?limit=100&exclude_type=TLE_UPDATE`);
-                setEvents(logResponse.data);
+                // The director sees both streams: what defenders observed
+                // (evidence) and what the adversary actually did (ground truth).
+                const [logResponse, truthResponse] = await Promise.all([
+                    axios.get(`/api/proxy/events/recent?limit=100&exclude_type=TLE_UPDATE`),
+                    axios.get(`/api/truth/recent?limit=100`).catch(() => ({ data: [] })),
+                ]);
+                const merged = [...logResponse.data, ...truthResponse.data]
+                    .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
+                    .slice(0, 150);
+                setEvents(merged);
 
                 // 2. Fetch Space Telemetry (Limit 200 to capture all 70+ sats)
                 const spaceResponse = await axios.get(`/api/proxy/events/recent?limit=200&team=space`);

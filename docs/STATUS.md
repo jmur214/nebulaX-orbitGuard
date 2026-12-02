@@ -31,7 +31,8 @@ Recent overhaul (2026-05-15/16) reduced the resource footprint and fixed the lon
 | Phase 1 — engineering foundation | ✅ Done 2026-06-12 | CI (5 jobs), 34-test pytest suite for core-api, all deps pinned, Alembic migrations replace create_all. Found+fixed a real NaN-orbit bug along the way |
 | Old Phase 2/3 (DEFCON fix, dashboard polish) | ↪ Superseded | Folded into the new direction in [VISION.md](VISION.md): per-role scoreboards replace the shared DEFCON |
 | Vision agreed | ✅ 2026-12-02 | [VISION.md](VISION.md): adaptive red vs. evidence-driven blue, cFS satellite (build+boot verified in a Linux container), RTL-SDR, cloud-hosted lab |
-| Build step 1 — realism foundation | ⏳ Next | Split ground truth vs. evidence; real sensors; retire random generators |
+| Build step 1 — realism foundation | ✅ Done 2026-12-02 | Evidence vs. ground-truth streams enforced by core; red reports to ground truth; blue sentinel correlates evidence only; real Suricata sensor with pcap-replay CI; truthful honeypot; 9 random generators retired to `legacy` |
+| Build step 2 — cFS satellite + mission control | ⏳ Next | Containerize the verified cFS build, orbit tied to a real TLE |
 
 ## Recent changes
 

@@ -2,6 +2,19 @@
 
 Notable changes to NebulaX/OrbitGuard, newest first. For current state, see [docs/STATUS.md](docs/STATUS.md); for the future, see [docs/ROADMAP.md](docs/ROADMAP.md).
 
+## 2026-12-02 — Build step 1: realism foundation
+
+- **Two streams on the bus.** New `events.channel` column (migration `0002`, backfills legacy `red.*` rows to ground truth). `POST /events/ingest` + `GET /events/recent` are **evidence**; `POST /truth/ingest` + `GET /truth/recent` are **ground truth**, gated by `X-Truth-Token` (`GROUND_TRUTH_TOKEN`). Core rejects `red.*` origins on the evidence endpoint (403).
+- **Red reports to ground truth.** `attack-engine` and `vuln-scanner` post to `/truth/ingest`. `attack-engine` now guesses SSH passwords in bursts and records every action (new `ATTACK_ACTION` type) with technique, outcome and attempt count — not just successes.
+- **Blue detects from evidence.** `detection-engine` rewritten: four correlation rules over victim-side evidence (brute force, login-after-failures, commands on a monitored host, web-attack indicators), each alert citing the evidence IDs that triggered it. Previously it fired on red's own `EXPLOIT_SUCCESS` report.
+- **Real network sensor.** New `net-sensor` (Suricata 7) sniffs the `nebulax-br0` lab bridge with a lab ruleset (Nmap scan, SSH bursts, SQLi, traversal, XSS) and ships alerts as evidence. Management-plane traffic excluded by capture filter (found in testing: the sensor was alerting on log messages quoting attack strings). Entrypoint fails loudly if capture doesn't start (found in testing: Suricata can stay alive with a dead capture thread).
+- **Truthful honeypot.** Accepts only a configured set of weak credentials; logs rejected attempts as failures and accepted ones as successes (it previously logged every attempt as a failure and then let everyone in).
+- **Retired fakes.** `c2-beacon`, `apt-emulator`, `web-injector` (its attack line was `pass`), `ransomware-sim`, `password-auditor`, `ids-suricata`, `edr-agent`, `net-watchdog`, `rf-receiver` moved to the `legacy` compose profile; removed from `dev.sh` / `test_space.sh` lists.
+- **Dashboard.** Red page reads ground truth via a server-side route (`/api/truth/recent`, token never reaches the browser); Fusion shows both streams with a GROUND TRUTH badge.
+- **Verified end to end without Docker:** real SSH guessing + real SQLi landed only in ground truth; blue raised brute-force and SQLi alerts from evidence alone; Suricata live-captured the same attacks; benign traffic produced zero sensor alerts.
+- **Tests:** core 34 → 42 (channel isolation); 20 detection-rule tests; 10 sensor tests incl. pcap replay. New CI job `blue-team-tests`; migration check expects `channel`.
+- **Not yet verified:** the `net-sensor` Docker image build and host-network capture on a real Compose stack (no Docker daemon in the dev container) — first thing to check on a full `docker compose --profile full up`.
+
 ## 2026-12-02
 
 ### New direction — [docs/VISION.md](docs/VISION.md)

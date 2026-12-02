@@ -23,6 +23,14 @@ class EventModel(Base):
     severity = Column(String)
     classification = Column(String)
 
+    # Which stream the event belongs to:
+    #   "evidence"     — what defenders can observe (victim logs, sensor alerts,
+    #                    telemetry). Readable by anyone via /events/recent.
+    #   "ground_truth" — what the adversary actually did. Readable only with the
+    #                    ground-truth token via /truth/recent (director/scoring).
+    channel = Column(String, nullable=False, default="evidence",
+                     server_default="evidence", index=True)
+
     # Context & Payload (Stored as efficient Binary JSON on Postgres)
     # This allows us to query deep inside the JSON later:
     # e.g. SELECT * FROM events WHERE payload->>'satellite_name' = 'NOAA-19'

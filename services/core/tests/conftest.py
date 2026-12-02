@@ -12,6 +12,7 @@ from pathlib import Path
 # Make `services/core` importable regardless of where pytest is invoked from.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import pytest
 import pytest_asyncio
 from httpx import AsyncClient, ASGITransport
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
@@ -55,6 +56,19 @@ async def client(db_session):
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
         yield ac
     core_main.app.dependency_overrides.clear()
+
+
+TEST_TRUTH_TOKEN = "test-truth-token"
+
+
+@pytest.fixture(autouse=True)
+def truth_token(monkeypatch):
+    """Configure the ground-truth token for every test (read per request)."""
+    monkeypatch.setenv("GROUND_TRUTH_TOKEN", TEST_TRUTH_TOKEN)
+    return TEST_TRUTH_TOKEN
+
+
+TRUTH_HEADERS = {"X-Truth-Token": TEST_TRUTH_TOKEN}
 
 
 def make_event(

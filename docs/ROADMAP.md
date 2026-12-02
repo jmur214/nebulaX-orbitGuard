@@ -8,10 +8,10 @@ Replaces `NebulaX_Master_Plan.md` (Dec 2025). Loose buckets, not a Gantt chart �
 
 > **Direction changed 2026-12-02 — see [VISION.md](VISION.md).** The build order there supersedes the old Phase 2 (DEFCON reconciliation) and Phase 3 (dashboard polish).
 
-- **Build step 1 — realism foundation.** Split the event bus into evidence vs. ground truth; add real network sensors; make blue detect from evidence only; retire the five random-event generators.
 - **Build step 2 — cFS satellite + mission control in the cloud lab.** Containerize the verified cFS build (needs `fs.mqueue.msg_max=256`), tie its orbit to a real TLE.
 - **Smoke-test the resource overhaul end-to-end.** Build the shared base, build every service against it, confirm nothing regressed. Concretely: `./scripts/build_base.sh && docker compose --profile full build && docker compose --profile minimal up` should yield a working `/space` with country-attributed satellites.
 
+> Done in build step 1 (2026-12-02): evidence vs. ground-truth streams, red → ground truth, evidence-only blue sentinel, Suricata `net-sensor` with pcap-replay CI, truthful honeypot, fakes retired to `legacy`.
 > Done in Phase 0 (2026-06-12): removed unused root `de421.bsp`/`.download`, untracked the regenerated Cesium dist, archived the Dec-2025 root docs to `archive/2025-12/`.
 > Done in Phase 1 (2026-06-12): GitHub Actions CI, 34-test core-api pytest suite, Alembic migrations, fully pinned requirements, ruff lint baseline. See [../TESTING.md](../TESTING.md).
 

@@ -7,7 +7,10 @@ import os
 
 # CONFIGURATION
 CORE_HOST = os.getenv("CORE_HOST", "nebulax-core")
-CORE_API_URL = f"http://{CORE_HOST}:8000/events/ingest"
+# Red's actions are GROUND TRUTH: recorded for the director/scoring, never
+# visible to defenders. Blue has to find this activity from evidence.
+CORE_API_URL = f"http://{CORE_HOST}:8000/truth/ingest"
+TRUTH_HEADERS = {"X-Truth-Token": os.getenv("GROUND_TRUTH_TOKEN", "")}
 
 # Targets to scan (Internal Docker DNS names)
 TARGETS = ["nebulax-target-web", "nebulax-honeypot"]
@@ -34,7 +37,7 @@ def report_vuln(target, port, state, service):
         }
     }
     try:
-        requests.post(CORE_API_URL, json=event)
+        requests.post(CORE_API_URL, json=event, headers=TRUTH_HEADERS, timeout=2)
     except Exception as e:
         print(f"Failed to report: {e}")
 

@@ -88,13 +88,31 @@ jobs:
                   )
               await eng.dispose()
               expected = {"id", "timestamp", "origin_module", "event_type",
-                          "severity", "classification", "context", "payload"}
+                          "severity", "classification", "context", "payload",
+                          "channel"}
               missing = expected - cols
               assert not missing, f"missing columns: {missing}"
               print("events table OK:", sorted(cols))
 
           asyncio.run(main())
           EOF
+
+  blue-team-tests:
+    name: Blue team detections (rules + Suricata replay)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Install Suricata (Ubuntu package, 7.x)
+        run: sudo apt-get update && sudo apt-get install -y suricata && suricata -V
+      - run: pip install pytest==9.0.3 requests==2.31.0
+      # Correlation rules over evidence (pure logic)
+      - run: python -m pytest -q services/blue-team/detection-engine/tests
+      # eve.json shipper + replay of captured lab traffic through the ruleset:
+      # attacks must be detected, benign traffic must stay quiet.
+      - run: python -m pytest -q -rs services/blue-team/suricata-sensor/tests
 
   compose-validate:
     name: Validate docker-compose files

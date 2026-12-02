@@ -1,4 +1,6 @@
-from fastapi import FastAPI, Depends, HTTPException
+from fastapi import FastAPI, Depends, HTTPException, Header, Query
+from typing import Optional
+import secrets
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, desc, delete
@@ -128,47 +130,95 @@ app.add_middleware(
 async def health_check():
     return {"status": "online", "system": "NebulaX Core"}
 
-@app.post("/events/ingest")
-async def ingest_event(event: UniversalEvent, db: AsyncSession = Depends(get_db)):
-    """
-    Ingests an event from Space Tracker, Red Team, or Ground Station.
-    Persists it to PostgreSQL.
-    """
+# --- EVENT CHANNELS ---
+# The bus has two streams (docs/VISION.md, "what happened vs. what was seen"):
+#   evidence      — POST /events/ingest, GET /events/recent. Anything a defender
+#                   could observe: victim-side logs, sensor alerts, telemetry.
+#   ground_truth  — POST /truth/ingest, GET /truth/recent, token-protected.
+#                   What the adversary actually did. Defenders never see it;
+#                   the director and scoring do.
+EVIDENCE = "evidence"
+GROUND_TRUTH = "ground_truth"
+RED_ORIGIN_PREFIX = "red."
+
+
+def require_truth_token(x_truth_token: Optional[str] = Header(default=None)):
+    """Gate for the ground-truth stream. Token comes from GROUND_TRUTH_TOKEN
+    (read per request so it can be rotated without a restart)."""
+    expected = os.getenv("GROUND_TRUTH_TOKEN")
+    if not expected:
+        raise HTTPException(status_code=503, detail="Ground-truth stream not configured (set GROUND_TRUTH_TOKEN)")
+    if not x_truth_token or not secrets.compare_digest(x_truth_token, expected):
+        raise HTTPException(status_code=401, detail="Invalid or missing X-Truth-Token")
+
+
+async def _persist(event: UniversalEvent, channel: str, db: AsyncSession) -> dict:
     try:
-        # 1. Convert Pydantic Schema -> SQLAlchemy Model
         new_event = EventModel(
             id=event.event_meta.id,
             timestamp=event.event_meta.timestamp,
             origin_module=event.event_meta.origin_module,
-            event_type=event.event_meta.event_type.value, # Extract string from Enum
-            severity=event.event_meta.severity.value,     # Extract string from Enum
+            event_type=event.event_meta.event_type.value,
+            severity=event.event_meta.severity.value,
             classification=event.event_meta.classification,
-            context=event.context.model_dump(), # Convert nested object to Dict/JSON
-            payload=event.payload               # Already a Dict
+            context=event.context.model_dump(),
+            payload=event.payload,
+            channel=channel,
         )
-
-        # 2. Write to DB
         db.add(new_event)
         await db.commit()
         await db.refresh(new_event)
-
-        logger.info(f"Persisted Event: {new_event.id} | Type: {new_event.event_type}")
-
-        return {
-            "status": "persisted", 
-            "event_id": str(new_event.id),
-            "db_record": "created"
-        }
-
+        logger.info(f"Persisted [{channel}] {new_event.id} | Type: {new_event.event_type}")
+        return {"status": "persisted", "event_id": str(new_event.id),
+                "db_record": "created", "channel": channel}
     except Exception as e:
         logger.error(f"Failed to persist event: {str(e)}")
         raise HTTPException(status_code=500, detail="Internal Database Error")
+
+
+@app.post("/events/ingest")
+async def ingest_event(event: UniversalEvent, db: AsyncSession = Depends(get_db)):
+    """Ingest an EVIDENCE event (victim logs, sensor alerts, telemetry).
+
+    Red-team modules may not write here: an attacker does not announce itself
+    to the defenders. Their actions go to /truth/ingest.
+    """
+    if event.event_meta.origin_module.startswith(RED_ORIGIN_PREFIX):
+        raise HTTPException(
+            status_code=403,
+            detail="red.* modules report to /truth/ingest, not the evidence stream",
+        )
+    return await _persist(event, EVIDENCE, db)
+
+
+@app.post("/truth/ingest", dependencies=[Depends(require_truth_token)])
+async def ingest_truth(event: UniversalEvent, db: AsyncSession = Depends(get_db)):
+    """Ingest a GROUND-TRUTH event: something the adversary actually did."""
+    return await _persist(event, GROUND_TRUTH, db)
+
+
+@app.get("/truth/recent", dependencies=[Depends(require_truth_token)])
+async def get_recent_truth(
+    limit: int = Query(50, ge=1, le=1000),
+    db: AsyncSession = Depends(get_db),
+):
+    """Recent ground-truth events (director / scoring / red's own view)."""
+    query = (
+        select(EventModel)
+        .filter(EventModel.channel == GROUND_TRUTH)
+        .order_by(desc(EventModel.timestamp))
+        .limit(limit)
+    )
+    result = await db.execute(query)
+    return result.scalars().all()
 
 # --- GAME STATE LOGIC ---
 async def calculate_game_state(db: AsyncSession):
     """
     Calculates the current 'Wargame' score based on event history.
-    This is a dynamic calculation for the prototype.
+    Reads BOTH channels: red's points come from ground truth (what it
+    actually achieved), blue's from evidence. Superseded by per-role
+    scoreboards in VISION.md build step 4.
     """
     # 1. Fetch recent events only (prevents timeout on large tables)
     result = await db.execute(
@@ -215,22 +265,29 @@ async def get_game_state(db: AsyncSession = Depends(get_db)):
 
 @app.get("/events/recent")
 async def get_recent_events(
-    limit: int = 20, 
-    team: str = None, 
+    limit: int = Query(20, ge=1, le=1000),
+    team: str = None,
     exclude_type: str = None,
     db: AsyncSession = Depends(get_db)
 ):
     """
-    Returns recent events, optionally filtered by 'team' (red, blue, space, fusion).
-    Also supports excluding a specific event type (e.g., TLE_UPDATE).
+    Returns recent EVIDENCE events, optionally filtered by 'team' (red, blue,
+    space, fusion) and excluding a specific event type (e.g., TLE_UPDATE).
+    Ground-truth events are never returned here — see /truth/recent.
     """
     try:
-        query = select(EventModel).order_by(desc(EventModel.timestamp)).limit(limit)
+        query = (
+            select(EventModel)
+            .filter(EventModel.channel == EVIDENCE)
+            .order_by(desc(EventModel.timestamp))
+            .limit(limit)
+        )
         
         # Team Filtering Logic
         if team:
             if team == "red":
-                # Red Team sees their own actions + public knowledge
+                # Evidence attributed to red.* origins. Normally empty: red's
+                # own actions live in ground truth (see /truth/recent).
                 query = query.filter(EventModel.origin_module.like("red.%"))
             elif team == "blue":
                 # Blue Team sees defense + alerts

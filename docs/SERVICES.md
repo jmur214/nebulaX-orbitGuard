@@ -3,6 +3,8 @@
 Complete reference for all 26+ NebulaX microservices. Each entry covers purpose, behavior, event output, configuration, and inter-service dependencies.
 
 For the system-level architecture and event schema, see [ARCHITECTURE.md](ARCHITECTURE.md).
+
+> **2026-12 realism foundation ([VISION.md](VISION.md)).** Red services now report to the **ground-truth** stream; blue detects from **evidence** only. Services that only posted random events are **retired** to the `legacy` compose profile (run with `--profile full --profile legacy`) until their real replacements land: `c2-beacon`, `apt-emulator`, `web-injector`, `ransomware-sim`, `password-auditor`, `ids-suricata` (replaced by `net-sensor`), `edr-agent`, `net-watchdog`, `rf-receiver`. Their sections below describe the legacy behavior.
 For in-depth documentation of the space domain services, see [ORBITGUARD.md](ORBITGUARD.md).
 
 ---
@@ -148,6 +150,8 @@ Simulates a software-defined radio receiver monitoring the UHF satellite downlin
 
 ### attack-engine
 
+> Reports to **ground truth** (`/truth/ingest`): an `ATTACK_ACTION` (or `EXPLOIT_SUCCESS`) per action with technique, outcome and attempt count. SSH guessing runs in bursts (`BRUTE_FORCE_BURST`, default 8).
+
 **Container:** `nebulax-red-attacker`
 **Profile:** `red`, `full`
 **Memory limit:** 128 MB
@@ -241,6 +245,8 @@ Closes the loop between honeypot credential captures and offline cracking.
 
 ### vuln-scanner
 
+> Reports to **ground truth** (`/truth/ingest`). Its real nmap traffic is what `net-sensor` detects.
+
 **Container:** `nebulax-vuln-scanner`
 **Profile:** `red`, `full`
 **Memory limit:** 256 MB (Nmap requires more RAM)
@@ -291,7 +297,7 @@ Simulates a compromised endpoint beaconing to known state-sponsored C2 infrastru
 **Port:** `2222`
 **Profile:** `blue`, `red`, `full`
 
-High-interaction SSH deception shell built with Paramiko. Accepts all login credentials unconditionally. Presents a convincing interactive shell environment.
+High-interaction SSH deception shell built with Paramiko. Accepts only a small set of weak credentials (`HONEYPOT_ACCEPT`, default `admin:admin,root:password,support:password123`) and rejects everything else, so its evidence is truthful: a failure is a failure, a success means someone really got in. Presents a convincing interactive shell environment.
 
 **Fake shell responses:**
 - `ls` → fake filesystem listing
@@ -299,8 +305,8 @@ High-interaction SSH deception shell built with Paramiko. Accepts all login cred
 - `whoami` → `admin`
 
 **Events published:**
-- `AUTH_FAILURE` (MEDIUM) — captures username and password on every attempt
-- `AUTH_SUCCESS` (CRITICAL) — when attacker gains the shell
+- `AUTH_FAILURE` (LOW) — rejected attempt, captures username and password
+- `AUTH_SUCCESS` (CRITICAL) — accepted (weak) credentials
 - `COMMAND_EXECUTED` (HIGH) — per command issued in the deception shell
 
 The credential captures from `AUTH_FAILURE` events feed the `password-auditor`'s offline cracking pipeline.
@@ -313,13 +319,36 @@ The credential captures from `AUTH_FAILURE` events feed the `password-auditor`'s
 **Profile:** `blue`, `full`
 **Memory limit:** 128 MB
 
-Rule-based detection engine that correlates events from the stream.
+Correlation engine over the **evidence** stream only (`services/blue-team/detection-engine/rules.py`, unit-tested). It cannot see red's ground truth.
 
-**Active rules:**
-- **Rule 1:** On `EXPLOIT_SUCCESS` → generate `THREAT_DETECTED` (CRITICAL), correlate source IP with prior `AUTH_FAILURE` events from the same IP
+**Rules (per source IP, sliding windows, 5-min cooldown per rule+source):**
+
+| ID | Fires when | Severity | ATT&CK |
+|---|---|---|---|
+| `BF-001` | ≥5 `AUTH_FAILURE` within 60 s | HIGH | T1110 |
+| `AUTH-002` | `AUTH_SUCCESS` after ≥3 failures in the prior 10 min | CRITICAL | T1078 |
+| `EXEC-003` | `COMMAND_EXECUTED` on a monitored host | HIGH | T1059 |
+| `WEB-004` | SQLi / path traversal / XSS indicators in logged web requests | HIGH | T1190 |
 
 **Events published:**
-- `THREAT_DETECTED` (CRITICAL) — includes correlated evidence chain
+- `THREAT_DETECTED` with `rule_id`, `evidence_ids` (the evidence that triggered it) and `action_taken: ALERT_ONLY` (response actions arrive in build step 3)
+
+---
+
+### net-sensor
+
+**Container:** `nebulax-net-sensor`
+**Profile:** `blue`, `full`
+**Network:** host (watches the `nebulax-br0` lab bridge)
+
+Real network IDS. Suricata 7 sniffs the lab bridge with the lab ruleset (`services/blue-team/suricata-sensor/rules/nebulax.rules`); `shipper.py` forwards each alert from `eve.json` to the evidence stream. Management-plane traffic (core API, Postgres, Redis) is excluded by a capture filter. The container exits if Suricata fails to start capturing, so a dead sensor never looks healthy.
+
+**Rules:** Nmap SYN scan fingerprint and service-version probe (T1046), SSH connection bursts (T1110), SQL injection (quote/comment, tautology, UNION), path traversal, XSS (T1190/T1189).
+
+**Validated by:** replaying captured lab traffic in CI — attacks must fire the expected rules, benign traffic must produce zero alerts.
+
+**Events published:**
+- `THREAT_DETECTED` (`origin_module: blue.ids.suricata`) with signature, ATT&CK technique/tactic, src/dest, HTTP method/URL
 
 ---
 
