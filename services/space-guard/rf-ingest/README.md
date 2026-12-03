@@ -33,7 +33,7 @@ the orbital math predicted.
 
 ## Hardware (RTL-SDR Blog V4 + Raspberry Pi)
 
-- Use the RTL-SDR Blog driver (supports V4 and V3). Receive-only; a simple
+- Use the RTL-SDR Blog driver build (required for the V4). Receive-only; a simple
   outdoor antenna for 137 MHz / 1090 MHz.
 - The Pi decodes and POSTs decoded records to the lab over outbound HTTPS — only
   small decoded events, never raw IQ (too heavy for a home uplink).

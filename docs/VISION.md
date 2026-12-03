@@ -130,7 +130,7 @@ NORAD TLEs → SGP4 → country attribution → War Detector continue as the alw
 
 ## RF: the RTL-SDR (receive-only)
 
-**Hardware:** RTL-SDR Blog **V4** (possibly V3), plus an antenna and a Raspberry Pi (arriving). The V4 needs the RTL-SDR Blog driver build; that driver also supports the V3, so we standardize on it.
+**Hardware:** RTL-SDR Blog **V4** (confirmed), plus an antenna and a Raspberry Pi (arriving). The V4 needs the RTL-SDR Blog driver build; that driver also supports the V3, so we standardize on it.
 
 **Capabilities, in build order:**
 
