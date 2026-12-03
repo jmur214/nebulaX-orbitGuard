@@ -97,7 +97,7 @@ Set in `.env` at repo root.
 | Var | Default | Purpose |
 |---|---|---|
 | `NEXT_PUBLIC_API_HOST` | `http://localhost:8000` | Core API base URL for browser-side fetches. |
-| `NEXT_PUBLIC_CESIUM_ION_TOKEN` | bundled local-dev token | Override to use your own Cesium Ion account. |
+| `NEXT_PUBLIC_CESIUM_ION_TOKEN` | _(unset)_ | **Optional.** The globe's base map is the bundled Natural Earth imagery (no token, always loads). Set a real Ion token only to layer high-res Bing imagery on top; if it fails the globe keeps the Natural Earth base (never blank). |
 
 ### Postgres / Redis
 
@@ -163,7 +163,7 @@ Either lower `EVENT_RETENTION_DAYS` in `.env` (default 7) or `docker compose dow
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| 3D globe blank / "INITIALIZING ORBITAL ENGINE…" forever | Cesium assets not copied into `public/cesium` | Check `services/dashboard/Dockerfile:21` (multi-stage build) or `Dockerfile.dev:15` |
+| 3D globe blank / "INITIALIZING ORBITAL ENGINE…" forever | Cesium runtime assets not copied into `public/cesium` (incl. `Assets/Textures/NaturalEarthII`) | The Dockerfiles and `.devcontainer/post-create.sh` copy them from `node_modules/cesium`; confirm `public/cesium/Assets/Textures/NaturalEarthII/tilemapresource.xml` exists. The globe uses those bundled tiles, so it no longer depends on Cesium Ion or internet to render a textured Earth. |
 | No satellites on `/space` after 60 s | Space tracker isn't running, or core API isn't reachable from your browser | `docker compose logs space-tracker` ; verify `NEXT_PUBLIC_API_HOST` |
 | Satellite clicks 404 on `/satellite/orbit` | Selected sat has no recent TLE event | This now surfaces as "No recent TLE for this satellite" in the right panel (fixed in B3) |
 | `core-api` logs flooding with SQL | `SQL_ECHO=true` is set | unset or set to `false` |

@@ -29,7 +29,17 @@ const getSatelliteColor = (sat, isSelected) => {
 };
 
 /**
- * Setup - Adds OSM imagery and configures initial camera
+ * Setup - Loads Earth imagery reliably and configures the initial camera.
+ *
+ * Imagery reliability is the point here. Cesium 1.106's DEFAULT base layer is
+ * Cesium Ion's Bing imagery, which needs a valid Ion token + internet + Ion's
+ * service being up — any of those failing leaves a bare blue globe (the
+ * long-standing "globe won't load" problem). So we don't rely on it:
+ *   1. Base layer = the Natural Earth imagery bundled with Cesium in /public.
+ *      No token, no external service — it always renders a real Earth.
+ *   2. If (and only if) a real Ion token is configured, we add high-res Ion
+ *      imagery ON TOP. If that fails, we silently keep the Natural Earth base
+ *      instead of falling back to blue.
  */
 const Setup = () => {
     const { viewer } = useCesium();
@@ -39,23 +49,40 @@ const Setup = () => {
         if (!viewer || done.current) return;
         done.current = true;
 
-        console.log(">>> Setup: Configuring viewer");
+        (async () => {
+            // 1. Reliable base: bundled Natural Earth (offline, no token).
+            try {
+                viewer.imageryLayers.removeAll();
+                const base = await Cesium.TileMapServiceImageryProvider.fromUrl(
+                    Cesium.buildModuleUrl('Assets/Textures/NaturalEarthII')
+                );
+                viewer.imageryLayers.addImageryProvider(base);
+                console.log(">>> Globe: Natural Earth base imagery loaded");
+            } catch (e) {
+                console.error(">>> Globe: base imagery failed to load", e);
+            }
 
-        // Use Cesium's default Ion-backed imagery (Bing). The Ion token is set
-        // in _app.js. Don't override with raw OpenStreetMap tiles — OSM's tile
-        // usage policy blocks shared-infra hosts (Codespaces *.app.github.dev,
-        // many cloud IPs) which manifests as "blocked by usage policy".
+            // 2. Optional high-res upgrade, only with a real Ion token.
+            const token = process.env.NEXT_PUBLIC_CESIUM_ION_TOKEN;
+            if (token) {
+                try {
+                    const hires = await Cesium.IonImageryProvider.fromAssetId(3);
+                    viewer.imageryLayers.addImageryProvider(hires);
+                    console.log(">>> Globe: high-res Ion imagery layered on top");
+                } catch (e) {
+                    console.warn(">>> Globe: Ion imagery unavailable, keeping Natural Earth", e?.message);
+                }
+            }
+        })();
 
-        // Set a nice initial camera view
         viewer.camera.setView({
             destination: Cesium.Cartesian3.fromDegrees(-95, 35, 20000000),
             orientation: {
                 heading: Cesium.Math.toRadians(0),
                 pitch: Cesium.Math.toRadians(-90),
-                roll: 0
-            }
+                roll: 0,
+            },
         });
-        console.log(">>> Camera positioned");
     }, [viewer]);
 
     return null;
@@ -150,7 +177,7 @@ const SatelliteGlobe = ({ satellites = [], selectedSat, orbitPath, onSatelliteSe
                 navigationHelpButton={false}
                 infoBox={true}
                 selectionIndicator={true}
-                imageryProvider={false}
+                baseLayer={false}
             >
                 <Setup />
                 <ClickHandler satellites={satellites} onSatelliteSelect={onSatelliteSelect} />
