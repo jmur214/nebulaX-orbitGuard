@@ -97,8 +97,8 @@ jobs:
           asyncio.run(main())
           EOF
 
-  blue-team-tests:
-    name: Blue team detections (rules + Suricata replay)
+  service-tests:
+    name: Service unit tests (blue detections + red adversary)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -108,11 +108,12 @@ jobs:
       - name: Install Suricata (Ubuntu package; ruleset verified on 7.0.3 and 8.0.3)
         run: sudo apt-get update && sudo apt-get install -y suricata && suricata -V
       - run: pip install pytest==9.0.3 requests==2.31.0
-      # Correlation rules over evidence (pure logic)
+      # Blue: correlation rules over evidence + auto-containment decision
       - run: python -m pytest -q services/blue-team/detection-engine/tests
-      # eve.json shipper + replay of captured lab traffic through the ruleset:
-      # attacks must be detected, benign traffic must stay quiet.
+      # Blue: eve.json shipper + replay of captured lab traffic through the ruleset
       - run: python -m pytest -q -rs services/blue-team/suricata-sensor/tests
+      # Red: adversary kill-chain planner (profiles, progression, containment)
+      - run: python -m pytest -q services/red-team/attack-engine/tests
 
   spacecraft:
     name: Spacecraft (cFS build + mission-control integration)
