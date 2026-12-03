@@ -72,6 +72,7 @@ Set in `.env` at repo root.
 |---|---|---|
 | `DATABASE_URL` | `postgresql+asyncpg://admin:nebulax_secret@nebulax-db:5432/nebulax_core` | Postgres connection |
 | `REDIS_URL` | `redis://nebulax-bus:6379/0` | Redis pub/sub + orbit cache |
+| `ADVERSARY_PROFILE` | `noisy` | Red operator profile: `noisy`, `stealthy`, or `state_actor` (the one that targets the satellite). |
 | `AUTO_CONTAIN` | `true` | Blue auto-blocks a source IP on HIGH/CRITICAL detections. `false` = alert-only. |
 | `CMD_PORT`/`TLM_PORT`/`TLM_INTERVAL` | 1234 / 2234 / 1.0 | Spacecraft-sim ports and telemetry cadence. |
 | `SPACECRAFT_HOST` | — | Hostname of the Astra-1 cFS command interface for mission control and the red command-link attack (`nebulax-spacecraft` in compose). Unset = no spacecraft. |

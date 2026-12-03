@@ -320,6 +320,7 @@ services:
     environment:
       - CORE_HOST=nebulax-core
       - GROUND_TRUTH_TOKEN=${GROUND_TRUTH_TOKEN:-nebulax-lab-truth-token}
+      - ADVERSARY_PROFILE=${ADVERSARY_PROFILE:-noisy}
       # Command-link attack target (only present/reachable in the `full` and
       # `space` profiles; sends are caught and skipped when absent).
       - SPACECRAFT_HOST=nebulax-spacecraft

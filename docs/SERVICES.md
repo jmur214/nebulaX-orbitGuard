@@ -198,7 +198,14 @@ Simulates a software-defined radio receiver monitoring the UHF satellite downlin
 
 ### attack-engine
 
-> Reports to **ground truth** (`/truth/ingest`): an `ATTACK_ACTION` (or `EXPLOIT_SUCCESS`) per action with technique, outcome and attempt count. SSH guessing runs in bursts (`BRUTE_FORCE_BURST`, default 8). With `SPACECRAFT_HOST` set (the `full`/`space` profiles), it can also send an unauthorized command to Astra-1's command link (ATT&CK ICS **T0855**) — the cyber→space attack mission control detects.
+> A **stateful adversary** (`planner.py`), not a coin flip: it walks a kill chain
+> — recon (T1046) → initial access (SSH brute T1110 / SQLi T1190) → objective
+> (data exfiltration T1041, or an unauthorized spacecraft command T0855) — under
+> an **adversary profile** (`ADVERSARY_PROFILE`: `noisy`, `stealthy`,
+> `state_actor`) that shapes cadence, persistence and goal, and it **reacts to
+> containment** (a stealthy actor backs off once blocked; a state actor goes for
+> the satellite). All actions are recorded to ground truth. Planner logic is
+> unit-tested.
 
 **Container:** `nebulax-red-attacker`
 **Profile:** `red`, `full`
