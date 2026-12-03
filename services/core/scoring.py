@@ -15,7 +15,7 @@ Each event is expected to look like an EventModel row:
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from statistics import median
 from typing import Iterable, List, Optional
 
@@ -76,10 +76,27 @@ def blue_score(truth: List[dict], evidence: List[dict]) -> dict:
     """
     actions = sorted((e for e in truth if e.get("event_type") in RED_ACTION_TYPES),
                      key=lambda e: _ts(e) or datetime.min.replace(tzinfo=timezone.utc))
-    detections = sorted((e for e in evidence if e.get("event_type") in DETECTION_TYPES),
-                        key=lambda e: _ts(e) or datetime.min.replace(tzinfo=timezone.utc))
+    # Collapse repeated alerts for the same ongoing condition into one incident
+    # (keyed by rule + source IP, earliest time), so a continuing attack does not
+    # inflate the counts.
+    all_detections = [e for e in evidence if e.get("event_type") in DETECTION_TYPES]
+    incidents: dict = {}
+    for d in all_detections:
+        pay = d.get("payload") or {}
+        ip = (d.get("context") or {}).get("related_ip")
+        key = (pay.get("rule_id") or d.get("origin_module"), ip)
+        dt = _ts(d)
+        if dt is None:
+            continue
+        if key not in incidents or dt < incidents[key]["ts"]:
+            incidents[key] = {"ts": dt, "ip": ip}
+    detections = sorted(incidents.values(), key=lambda x: x["ts"])
 
-    detect_times = [_ts(d) for d in detections if _ts(d)]
+    # A detection and the red action it catches are near-simultaneous — red
+    # records ground truth as it acts, blue detects from the victim evidence at
+    # the same moment — so match within a tolerance rather than strictly after.
+    MATCH_TOLERANCE_S = 15.0
+    detect_times = [d["ts"] for d in detections]
     matched = 0
     latencies: List[float] = []
     used = [False] * len(detect_times)
@@ -88,10 +105,10 @@ def blue_score(truth: List[dict], evidence: List[dict]) -> dict:
         if at is None:
             continue
         for i, dt in enumerate(detect_times):
-            if not used[i] and dt >= at:
+            if not used[i] and dt >= at - timedelta(seconds=MATCH_TOLERANCE_S):
                 used[i] = True
                 matched += 1
-                latencies.append((dt - at).total_seconds())
+                latencies.append(max(0.0, (dt - at).total_seconds()))
                 break
 
     # Detections that matched no prior action look like false positives.
@@ -100,10 +117,9 @@ def blue_score(truth: List[dict], evidence: List[dict]) -> dict:
     # Containment: time from first detection of an IP to blocking it.
     first_detect: dict = {}
     for d in detections:
-        ip = (d.get("context") or {}).get("related_ip")
-        dt = _ts(d)
-        if ip and dt and ip not in first_detect:
-            first_detect[ip] = dt
+        ip = d["ip"]
+        if ip and ip not in first_detect:
+            first_detect[ip] = d["ts"]
     blocks = [e for e in evidence if e.get("event_type") == "RESPONSE_ACTION"]
     contained_ips = set()
     contain_latencies: List[float] = []
@@ -136,9 +152,9 @@ def space_score(evidence: List[dict]) -> dict:
         if e.get("event_type") == "THREAT_DETECTED"
         and str(e.get("origin_module", "")).startswith("space.")
     ]
-    unauthorized = sum(
-        int((e.get("payload") or {}).get("unexplained_commands", 1)) for e in space_threats
-    )
+    # Count unauthorized-command detections (alerts), not a sum of per-cycle
+    # deltas — a continuing attack would otherwise inflate without bound.
+    unauthorized = len(space_threats)
     latest = tlm[0] if tlm else None   # callers pass newest-first
     link = "UNKNOWN"
     orbit = None

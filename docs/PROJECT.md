@@ -12,14 +12,21 @@ The centerpiece is **OrbitGuard** — the space-domain stack:
 - Runs a six-module **Space War Detector** every cycle (Maneuver, Proximity, Debris, GNSS, Launch, GEO) that fuses into a 0–100 escalation score and a DEFCON 1–5 level
 - Surfaces all of it on a 3D Cesium globe with click-to-orbit polylines
 
-Wrapped around OrbitGuard is a 7-service red team, 6-service blue team, an intentionally-vulnerable target environment, and small intel/GRC tiers — about 27 Docker containers in total. Every service publishes structured `UniversalEvent` JSON to a single FastAPI core, which persists to PostgreSQL (JSONB) and is read by a Next.js dashboard.
+Around OrbitGuard runs a full **four-role exercise**:
+
+- **Red** is an adaptive adversary (kill chain + profiles) that works ground targets and can reach the satellite's command link.
+- **Blue** detects from *evidence only* — it never sees what red actually did — and **contains** the attacker for real (blocking the source, which the targets enforce).
+- **Space Ops** runs Astra-1 on **real NASA cFS flight software** (or a faithful simulator), commands it over CCSDS, flies a real orbit, and catches **unauthorized commands from telemetry alone** — the cyber→space thesis.
+- **The Director** (white cell) holds both streams and grades everyone: a cross-domain timeline, an after-action report, and one fused DEFCON.
+
+The core rule is the separation of **ground truth** (what red did, private) from **evidence** (what defenders observed). Every service publishes structured `UniversalEvent` JSON to a single FastAPI core (PostgreSQL/JSONB), read by a Next.js dashboard with a per-role view. Runs on a laptop (lean `scenario` profile or a no-Docker demo) or in full with real cFS. See [RUNNING.md](RUNNING.md).
 
 ## Who it's for
 
 Built solo by Jackson Murphy as a portfolio piece for security-engineering / space-cyber roles. Optimized for:
 
 1. **Demonstrating breadth** — orbital mechanics + ML + Docker microservices + Next.js/Cesium + adversary emulation in one repo
-2. **Showing the fusion thesis** — that you can correlate "satellite drifting in GEO" with "credential brute-force on the ground station" in a single dashboard
+2. **Showing the fusion thesis** — a ground-network intrusion that produces a physical effect in orbit (an unauthorized spacecraft command), caught and graded across all four roles
 
 ## What it explicitly is *not*
 

@@ -153,6 +153,25 @@ jobs:
           CFS_EXE_DIR: /tmp/cfs/build-native_std/exe/cpu1
         run: python -m pytest -q -rs services/space-guard/mission-control/tests/test_integration_cfs.py
 
+  demo-smoke:
+    name: End-to-end demo smoke (no Docker)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      # Runs the whole cat-and-mouse as local processes for a short window and
+      # asserts the four scoreboards and the after-action report come back.
+      - name: Run the demo and check the scoreboards respond
+        run: |
+          out=$(DEMO_SECONDS=25 bash scripts/demo-local.sh)
+          echo "$out"
+          for key in '"red"' '"blue"' '"space"' '"director"' '"verdict"'; do
+            echo "$out" | grep -q "$key" || { echo "MISSING $key in demo output"; exit 1; }
+          done
+          echo "demo smoke OK"
+
   compose-validate:
     name: Validate docker-compose files
     runs-on: ubuntu-latest

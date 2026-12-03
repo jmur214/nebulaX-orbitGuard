@@ -53,7 +53,5 @@ See [../CHANGELOG.md](../CHANGELOG.md) for the full log. Last ~5 entries:
 
 ## Known issues (small, deferred)
 
-- `services/ai-engine/{soc_analyst, scenario_gen}` directories exist but are empty (planned). See [ROADMAP.md](ROADMAP.md).
-- `services/blue-team/sensor/`, `services/red-team/password_lab/`, `services/space-guard/rf_processor/`, `shared/python/`, `shared/typescript/`, `services/core/{api, models}/` are all empty skeleton dirs — actual code is flat in their parents. Not a bug; documented in [PROJECT_MAP.md](PROJECT_MAP.md).
 - GEOSentinel "drift detection" only matches sat names (LUCH/OLYMP) — true longitude-tracking is on the roadmap.
 - `Context_docs/` is a frozen Dec 5 2025 snapshot used for AI agent context-loading; do not edit. See [`../Context_docs/`](../Context_docs/).

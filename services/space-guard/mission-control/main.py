@@ -222,7 +222,8 @@ def main():
     else:
         print(" [!] no telemetry yet; continuing to listen")
 
-    create_app(mc).run(host="0.0.0.0", port=8000, threaded=True)
+    api_port = int(os.getenv("MC_API_PORT", "8000"))
+    create_app(mc).run(host="0.0.0.0", port=api_port, threaded=True)
 
 
 if __name__ == "__main__":

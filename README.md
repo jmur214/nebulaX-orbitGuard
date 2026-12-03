@@ -38,10 +38,14 @@ The full docs index lives at [docs/README.md](docs/README.md). Recent changes ar
 ## What's in it
 
 - **OrbitGuard** — live NORAD TLEs → Skyfield SGP4 propagation → ML country attribution → six-module Space War Detector → 3D Cesium globe with click-to-orbit polylines. The technical centerpiece. See [docs/ORBITGUARD.md](docs/ORBITGUARD.md).
-- **Red team** — 7 services emulating SSH brute-force, SQLi, payload delivery, ransomware, C2 beaconing, credential cracking, network recon.
-- **Blue team** — 6 services: SSH honeypot (real Paramiko listener), rule-based SIEM, IDS/EDR simulators, network forensics.
+- **Red team** — an adaptive adversary with a kill chain and profiles (noisy / stealthy / state-actor): recon → initial access (SSH brute / SQLi) → objective (data exfiltration or an unauthorized spacecraft command). Reacts to being contained.
+- **Blue team** — detects from evidence only (victim logs + a real Suricata sensor), then **contains** the attacker for real (blocks the source IP, which the targets enforce). Scored on coverage, time-to-detect and time-to-contain.
 - **Target environment** — intentionally vulnerable Flask app + simulated identity/SMB services.
-- **Fusion Center** — Next.js dashboard correlating space + cyber telemetry on a single pane.
+- **Space segment** — Astra-1 runs real NASA cFS flight software (or a faithful simulator); mission control commands it over CCSDS and catches unauthorized commands from telemetry alone. Receive-only RF replay brings in GPS-interference and satellite passes (RTL-SDR-ready).
+- **Four roles, four scoreboards** — Red, Blue, Space Ops and a Director with a cross-domain timeline, after-action report, and one fused DEFCON (`/scores`, `/director/*`).
+- **Fusion Center** — Next.js dashboard with a per-role view for each.
+
+See a full run in one command (no Docker): `./scripts/demo-local.sh`.
 
 ## Legal
 

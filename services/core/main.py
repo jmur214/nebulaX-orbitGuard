@@ -90,11 +90,17 @@ async def lifespan(app: FastAPI):
     await asyncio.to_thread(_run_migrations)
     logger.info("NebulaX Core: Database migrations applied")
 
-    # Connect to Redis
+    # Connect to Redis (optional — it is only an orbit-path cache). If it is
+    # unavailable, the API runs fine without caching instead of failing to start.
     global redis_client
-    redis_client = redis.from_url(REDIS_URL, encoding="utf-8", decode_responses=True)
-    await redis_client.ping()
-    logger.info("NebulaX Core: Connected to Redis")
+    try:
+        client = redis.from_url(REDIS_URL, encoding="utf-8", decode_responses=True)
+        await client.ping()
+        redis_client = client
+        logger.info("NebulaX Core: Connected to Redis")
+    except Exception as e:
+        redis_client = None
+        logger.warning(f"NebulaX Core: Redis unavailable, continuing without cache ({e})")
 
     # Start event-retention background task
     retention_task = asyncio.create_task(retention_loop())

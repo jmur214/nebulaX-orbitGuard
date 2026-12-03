@@ -62,8 +62,8 @@ def test_blue_partial_coverage_and_false_positive():
     b = scoring.blue_score(truth, evidence)
     assert b["actions_detected"] == 1
     assert b["coverage_pct"] == 50.0
-    # a detection before any action is a false positive
-    evidence2 = [ev("evidence", "THREAT_DETECTED", secs=-10)]
+    # a detection well before any action (beyond the match tolerance) is a false positive
+    evidence2 = [ev("evidence", "THREAT_DETECTED", secs=-60)]
     b2 = scoring.blue_score(truth, evidence2)
     assert b2["actions_detected"] == 0
     assert b2["false_positives"] == 1
@@ -80,8 +80,8 @@ def test_space_authenticity_and_unauthorized():
     s = scoring.space_score(evidence)
     assert s["link"] == "UP"
     assert s["authorized_commands"] == 1
-    assert s["unauthorized_commands"] == 2
-    assert s["command_authenticity_pct"] == 33.3     # 1 of 3
+    assert s["unauthorized_commands"] == 1     # one unauthorized-command alert
+    assert s["command_authenticity_pct"] == 50.0     # 1 authorized of 2
     assert s["orbit"] == {"in_contact": False}
 
 

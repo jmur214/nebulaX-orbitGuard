@@ -53,8 +53,10 @@ class Spacecraft:
         self.tlm_dest = None          # (ip, port) once output is enabled
         self.seq = 0
         self.lock = threading.Lock()
+        # No SO_REUSEADDR: a second simulator binding the same command port
+        # should fail loudly, not silently split the command stream (which would
+        # corrupt the command counter).
         self.cmd_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        self.cmd_sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.cmd_sock.bind(("0.0.0.0", CMD_PORT))
         self.tx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 

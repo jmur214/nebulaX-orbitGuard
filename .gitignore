@@ -51,3 +51,5 @@ htmlcov/
 # Large Binary Files (Ephemeris)
 *.bsp
 *.bsp.download
+.venv-demo/
+.demo.db

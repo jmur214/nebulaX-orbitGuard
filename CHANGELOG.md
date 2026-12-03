@@ -2,6 +2,34 @@
 
 Notable changes to NebulaX/OrbitGuard, newest first. For current state, see [docs/STATUS.md](docs/STATUS.md); for the future, see [docs/ROADMAP.md](docs/ROADMAP.md).
 
+## 2026-12-03 — Build step 4: full exercise + flagship demo
+
+The range is a complete cat-and-mouse now, end to end.
+
+- **Blue containment** — detection drives a real response: on a HIGH/CRITICAL
+  detection blue blocks the source IP (`/defense/*`), which target-web and the
+  honeypot enforce (`ACCESS_BLOCKED`). Scored as time-to-contain. Verified live.
+- **Adaptive adversary** — `planner.py` replaces random choice with a kill chain
+  (recon → initial access → objective) under profiles (noisy / stealthy /
+  state_actor) that react to being contained. Unit-tested.
+- **Director** — `/director/timeline` (cross-domain narrative) and
+  `/director/afteraction` (verdict + recommendations); dashboard timeline panel.
+- **RF** — receive-only `rf-ingest` replays recorded GPS-interference and
+  satellite-pass captures into the space picture (RTL-SDR/Pi-ready).
+- **Flagship demo** — `scripts/demo-local.sh` runs the whole thing as local
+  Python processes (no Docker) and prints the four scoreboards + after-action.
+  Added as a CI end-to-end smoke.
+- **Fixes found by building the demo:** core now runs without Redis (it is only
+  a cache); mission-control's API port is configurable (was colliding with core
+  on one host); the spacecraft simulator no longer uses SO_REUSEADDR (a second
+  instance now fails loudly instead of corrupting the command counter); scoring
+  counts *distinct incidents* instead of summing repeated alerts, and matches
+  detections to actions within a tolerance (so blue gets credit for catching
+  near-simultaneous activity).
+
+Tests across the repo: core 55, blue detections 24, Suricata 10, mission-control
+18, spacecraft-sim 3, adversary 9, RF 7. All CI jobs green.
+
 ## 2026-12-03 — Build step 3 (role scoreboards) + laptop/disk fit
 
 ### Four-role scoring
