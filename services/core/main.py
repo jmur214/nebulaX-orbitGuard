@@ -213,8 +213,9 @@ async def get_recent_truth(
     result = await db.execute(query)
     return result.scalars().all()
 
-# --- FOUR-ROLE SCOREBOARDS ---
+# --- FOUR-ROLE SCOREBOARDS + DIRECTOR VIEW ---
 from scoring import scoreboards  # noqa: E402
+from director import timeline as director_timeline, after_action  # noqa: E402
 
 # How far back a scoreboard looks (recent exercise activity).
 SCORE_WINDOW = 2000
@@ -232,6 +233,16 @@ def _row_to_dict(e: EventModel) -> dict:
     }
 
 
+async def _recent_split(db: AsyncSession, limit: int = SCORE_WINDOW):
+    result = await db.execute(
+        select(EventModel).order_by(desc(EventModel.timestamp)).limit(limit)
+    )
+    rows = [_row_to_dict(e) for e in result.scalars().all()]
+    truth = [r for r in rows if r["channel"] == GROUND_TRUTH]
+    evidence = [r for r in rows if r["channel"] == EVIDENCE]
+    return truth, evidence
+
+
 @app.get("/scores")
 async def get_scores(db: AsyncSession = Depends(get_db)):
     """Red / Blue / Space Ops / Director scoreboards (docs/VISION.md).
@@ -239,13 +250,23 @@ async def get_scores(db: AsyncSession = Depends(get_db)):
     Computed over both channels — red from ground truth, defenders from
     evidence. The single fused DEFCON lives in the director scoreboard.
     """
-    result = await db.execute(
-        select(EventModel).order_by(desc(EventModel.timestamp)).limit(SCORE_WINDOW)
-    )
-    rows = [_row_to_dict(e) for e in result.scalars().all()]
-    truth = [r for r in rows if r["channel"] == GROUND_TRUTH]
-    evidence = [r for r in rows if r["channel"] == EVIDENCE]
+    truth, evidence = await _recent_split(db)
     return scoreboards(truth, evidence)
+
+
+@app.get("/director/timeline")
+async def get_director_timeline(limit: int = Query(60, ge=1, le=300),
+                                db: AsyncSession = Depends(get_db)):
+    """Cross-domain chronological narrative (ground truth + evidence)."""
+    truth, evidence = await _recent_split(db)
+    return {"timeline": director_timeline(truth, evidence, limit=limit)}
+
+
+@app.get("/director/afteraction")
+async def get_director_afteraction(db: AsyncSession = Depends(get_db)):
+    """Exercise verdict + recommendations from the scoreboards."""
+    truth, evidence = await _recent_split(db)
+    return after_action(scoreboards(truth, evidence))
 
 # --- DEFENSE / CONTAINMENT ---
 # Blue's response actions change the lab for real: a blocked source IP is

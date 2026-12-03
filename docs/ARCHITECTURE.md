@@ -154,6 +154,13 @@ Most recent ground-truth events, newest first. Same token requirement. Query: `l
 
 ---
 
+#### `GET /director/timeline` · `GET /director/afteraction`
+Director (white-cell) view: the cross-domain timeline interleaves ground truth
+and evidence into one narrative; the after-action report turns the scoreboards
+into a verdict and concrete recommendations.
+
+---
+
 #### `POST /defense/block` · `POST /defense/unblock` · `GET /defense/blocklist`
 Containment control. Blue posts a source IP to `block` (recorded as a
 `RESPONSE_ACTION` evidence event); the target services poll `blocklist` and

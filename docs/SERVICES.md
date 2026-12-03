@@ -23,6 +23,7 @@ The central hub of the platform. All services communicate exclusively through th
 - Event ingestion and persistence (`POST /events/ingest`)
 - Event querying (`GET /events/recent`)
 - Four-role scoreboards (`GET /scores`) — red/blue/space/director (VISION.md)
+- Director view (`GET /director/timeline`, `GET /director/afteraction`) — cross-domain narrative + after-action report
 - On-demand orbit computation (`GET /satellite/orbit`)
 
 **Dependencies:** `postgres`, `redis`
