@@ -378,8 +378,13 @@ Correlation engine over the **evidence** stream only (`services/blue-team/detect
 | `EXEC-003` | `COMMAND_EXECUTED` on a monitored host | HIGH | T1059 |
 | `WEB-004` | SQLi / path traversal / XSS indicators in logged web requests | HIGH | T1190 |
 
+**Response:** on a HIGH/CRITICAL detection with a source IP it calls
+`POST /defense/block` (containment) — a real response action. `AUTO_CONTAIN=false`
+makes it alert-only.
+
 **Events published:**
-- `THREAT_DETECTED` with `rule_id`, `evidence_ids` (the evidence that triggered it) and `action_taken: ALERT_ONLY` (response actions arrive in build step 3)
+- `THREAT_DETECTED` with `rule_id` and `evidence_ids` (the evidence that triggered it)
+- drives `RESPONSE_ACTION` (via core) when it contains a source
 
 ---
 

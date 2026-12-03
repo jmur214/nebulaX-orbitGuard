@@ -154,6 +154,14 @@ Most recent ground-truth events, newest first. Same token requirement. Query: `l
 
 ---
 
+#### `POST /defense/block` · `POST /defense/unblock` · `GET /defense/blocklist`
+Containment control. Blue posts a source IP to `block` (recorded as a
+`RESPONSE_ACTION` evidence event); the target services poll `blocklist` and
+refuse blocked IPs (logging `ACCESS_BLOCKED`). This makes blue's response real:
+after a block, the attacker's requests stop working.
+
+---
+
 #### `GET /events/recent`
 Query the most recent **evidence** events, optionally filtered by team or excluding an event type. Ground-truth events are never returned.
 

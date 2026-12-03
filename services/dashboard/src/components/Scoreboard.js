@@ -61,7 +61,8 @@ export default function Scoreboard({ role }) {
                         <Stat label="Detection coverage" value={`${d.coverage_pct}%`} highlight />
                         <Stat label="Actions detected" value={`${d.actions_detected} / ${d.red_actions}`} />
                         <Stat label="Mean time to detect" value={d.mttd_seconds != null ? `${d.mttd_seconds}s` : '—'} />
-                        <Stat label="Detections" value={d.detections} />
+                        <Stat label="Sources contained" value={d.ips_contained} highlight={d.ips_contained > 0} />
+                        <Stat label="Mean time to contain" value={d.mttc_seconds != null ? `${d.mttc_seconds}s` : '—'} />
                         <Stat label="False positives" value={d.false_positives} />
                     </>}
                     {role === 'space' && <>

@@ -96,6 +96,26 @@ def blue_score(truth: List[dict], evidence: List[dict]) -> dict:
 
     # Detections that matched no prior action look like false positives.
     false_positives = max(0, len(detections) - matched)
+
+    # Containment: time from first detection of an IP to blocking it.
+    first_detect: dict = {}
+    for d in detections:
+        ip = (d.get("context") or {}).get("related_ip")
+        dt = _ts(d)
+        if ip and dt and ip not in first_detect:
+            first_detect[ip] = dt
+    blocks = [e for e in evidence if e.get("event_type") == "RESPONSE_ACTION"]
+    contained_ips = set()
+    contain_latencies: List[float] = []
+    for b in blocks:
+        ip = (b.get("context") or {}).get("related_ip")
+        bt = _ts(b)
+        if not ip:
+            continue
+        contained_ips.add(ip)
+        if ip in first_detect and bt and bt >= first_detect[ip]:
+            contain_latencies.append((bt - first_detect[ip]).total_seconds())
+
     return {
         "detections": len(detections),
         "red_actions": len(actions),
@@ -103,6 +123,8 @@ def blue_score(truth: List[dict], evidence: List[dict]) -> dict:
         "coverage_pct": _pct(matched, len(actions)),
         "false_positives": false_positives,
         "mttd_seconds": round(median(latencies), 1) if latencies else None,
+        "ips_contained": len(contained_ips),
+        "mttc_seconds": round(median(contain_latencies), 1) if contain_latencies else None,
     }
 
 
@@ -164,6 +186,7 @@ def director_score(red: dict, blue: dict, space: dict) -> dict:
         "unauthorized_spacecraft_commands": space["unauthorized_commands"],
         "successful_intrusions": red["objectives_completed"],
         "undetected_actions": max(0, blue["red_actions"] - blue["actions_detected"]),
+        "sources_contained": blue.get("ips_contained", 0),
     }
     status = "NOMINAL"
     if defcon <= 2:

@@ -2,6 +2,8 @@ from flask import Flask, request, redirect, url_for, session
 import sqlite3
 import requests
 import os
+import threading
+import time
 
 app = Flask(__name__)
 app.secret_key = "astra_dynamics_insecure_key"
@@ -9,7 +11,38 @@ app.secret_key = "astra_dynamics_insecure_key"
 # CONFIGURATION
 # Use host.docker.internal to talk to Core
 CORE_HOST = os.getenv("CORE_HOST", "nebulax-core")
-CORE_API_URL = f"http://{CORE_HOST}:8000/events/ingest"
+CORE_BASE = f"http://{CORE_HOST}:8000"
+CORE_API_URL = f"{CORE_BASE}/events/ingest"
+
+# --- CONTAINMENT ENFORCEMENT ---
+# Poll core's blocklist; refuse requests from a contained source IP. This is
+# what makes blue's response action real: after blue blocks the attacker, its
+# requests here stop working.
+_blocklist = set()
+
+
+def _poll_blocklist():
+    while True:
+        try:
+            r = requests.get(f"{CORE_BASE}/defense/blocklist", timeout=2)
+            if r.status_code == 200:
+                global _blocklist
+                _blocklist = set(r.json().get("blocked", []))
+        except requests.RequestException:
+            pass
+        time.sleep(3)
+
+
+threading.Thread(target=_poll_blocklist, daemon=True).start()
+
+
+@app.before_request
+def _enforce_blocklist():
+    ip = request.remote_addr
+    if ip in _blocklist:
+        log_traffic(request.path, request.method, 403, ip, "BLOCKED by containment",
+                    event_type="ACCESS_BLOCKED", severity="MEDIUM")
+        return "<h1>403 — access blocked</h1>", 403
 
 # IN-MEMORY DATABASE
 def init_db():
@@ -28,15 +61,16 @@ def init_db():
 # Global connection (Now thread-safe enough for a lab)
 db = init_db()
 
-def log_traffic(endpoint, method, status, ip, payload_data=None):
+def log_traffic(endpoint, method, status, ip, payload_data=None,
+                event_type="WEB_TRAFFIC", severity="INFO"):
     """
     Send traffic logs to NebulaX Core for Blue Team analysis
     """
     event = {
         "event_meta": {
             "origin_module": "target.public.web",
-            "event_type": "WEB_TRAFFIC",
-            "severity": "INFO",
+            "event_type": event_type,
+            "severity": severity,
             "classification": "SIMULATION"
         },
         "context": {

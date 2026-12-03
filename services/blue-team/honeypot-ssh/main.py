@@ -1,5 +1,6 @@
 import socket
 import threading
+import time
 import paramiko
 import requests
 
@@ -8,9 +9,27 @@ import os
 # CONFIGURATION
 # We connect to the Core via the host gateway
 CORE_HOST = os.getenv("CORE_HOST", "nebulax-core")
-CORE_API_URL = f"http://{CORE_HOST}:8000/events/ingest"
+CORE_BASE = f"http://{CORE_HOST}:8000"
+CORE_API_URL = f"{CORE_BASE}/events/ingest"
 HOST_KEY_PATH = 'server.key'
 SSH_PORT = 2222 # Internal port
+
+# --- CONTAINMENT ENFORCEMENT ---
+# Poll core's blocklist; drop connections from a contained source IP so blue's
+# response action is real (the attacker's sessions stop landing after a block).
+_blocklist = set()
+
+
+def _poll_blocklist():
+    while True:
+        try:
+            r = requests.get(f"{CORE_BASE}/defense/blocklist", timeout=2)
+            if r.status_code == 200:
+                global _blocklist
+                _blocklist = set(r.json().get("blocked", []))
+        except requests.RequestException:
+            pass
+        time.sleep(3)
 
 # Weak credentials this decoy server accepts (user:pass,user:pass). Everything
 # else is rejected, so the evidence it emits is truthful: a failure is a
@@ -96,8 +115,16 @@ class HoneyServer(paramiko.ServerInterface):
 
 def handle_connection(client, addr):
     ip = addr[0]
+    if ip in _blocklist:
+        log_event("ACCESS_BLOCKED", "MEDIUM",
+                  {"msg": "connection refused by containment"}, ip)
+        try:
+            client.close()
+        except OSError:
+            pass
+        return
     print(f" [+] New Connection: {ip}")
-    
+
     try:
         transport = paramiko.Transport(client)
         transport.add_server_key(paramiko.RSAKey(filename=HOST_KEY_PATH))

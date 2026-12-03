@@ -1,4 +1,5 @@
 from fastapi import FastAPI, Depends, HTTPException, Header, Query
+from pydantic import BaseModel
 from typing import Optional
 import secrets
 from fastapi.middleware.cors import CORSMiddleware
@@ -245,6 +246,56 @@ async def get_scores(db: AsyncSession = Depends(get_db)):
     truth = [r for r in rows if r["channel"] == GROUND_TRUTH]
     evidence = [r for r in rows if r["channel"] == EVIDENCE]
     return scoreboards(truth, evidence)
+
+# --- DEFENSE / CONTAINMENT ---
+# Blue's response actions change the lab for real: a blocked source IP is
+# refused by the target services. The blocklist is kept in memory (a lab resets
+# cleanly); every block is also an evidence event so the director timeline and
+# scoring see it. Single source of truth stays the event bus; this is just the
+# fast-path enforcement cache.
+_blocklist: set = set()
+
+
+class BlockRequest(BaseModel):
+    ip: str
+    reason: str = "containment"
+    rule_id: Optional[str] = None
+    by: str = "blue.responder"
+
+
+@app.post("/defense/block")
+async def defense_block(req: BlockRequest, db: AsyncSession = Depends(get_db)):
+    """Blue contains a source IP. Idempotent; records a RESPONSE_ACTION."""
+    first_time = req.ip not in _blocklist
+    _blocklist.add(req.ip)
+    if first_time:
+        new_event = EventModel(
+            timestamp=datetime.now(timezone.utc).replace(tzinfo=None),
+            origin_module=req.by,
+            event_type="RESPONSE_ACTION",
+            severity="HIGH",
+            classification="SIMULATION",
+            context={"related_ip": req.ip},
+            payload={"action": "IP_BLOCKED", "reason": req.reason, "rule_id": req.rule_id},
+            channel=EVIDENCE,
+        )
+        db.add(new_event)
+        await db.commit()
+    return {"status": "blocked", "ip": req.ip, "newly_blocked": first_time,
+            "blocklist_size": len(_blocklist)}
+
+
+@app.post("/defense/unblock")
+async def defense_unblock(req: BlockRequest):
+    _blocklist.discard(req.ip)
+    return {"status": "unblocked", "ip": req.ip, "blocklist_size": len(_blocklist)}
+
+
+@app.get("/defense/blocklist")
+async def defense_blocklist():
+    """Current blocked source IPs. Polled by the target services to enforce."""
+    return {"blocked": sorted(_blocklist)}
+
 
 @app.get("/events/recent")
 async def get_recent_events(

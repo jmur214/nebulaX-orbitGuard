@@ -30,6 +30,8 @@ class EventType(str, Enum):
     EXPLOIT_SUCCESS = "EXPLOIT_SUCCESS"
     # Blue Team
     THREAT_DETECTED = "THREAT_DETECTED"
+    RESPONSE_ACTION = "RESPONSE_ACTION"   # blue took a containment action
+    ACCESS_BLOCKED = "ACCESS_BLOCKED"     # a target refused a blocked source
     COMMAND_EXECUTED = "COMMAND_EXECUTED"
     WEB_TRAFFIC = "WEB_TRAFFIC"
     CREDENTIAL_CRACKED = "CREDENTIAL_CRACKED"
