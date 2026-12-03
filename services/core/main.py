@@ -222,6 +222,12 @@ async def get_recent_truth(
 # --- FOUR-ROLE SCOREBOARDS + DIRECTOR VIEW ---
 from scoring import scoreboards  # noqa: E402
 from director import timeline as director_timeline, after_action  # noqa: E402
+import osint as osint_mod  # noqa: E402
+from frameworks import coverage as framework_coverage  # noqa: E402
+
+# OSINT reads a wider window than the exercise scoreboards — it is reference
+# situational-awareness data, not recent exercise activity.
+OSINT_WINDOW = 6000
 
 # How far back a scoreboard looks (recent exercise activity).
 SCORE_WINDOW = 2000
@@ -273,6 +279,67 @@ async def get_director_afteraction(db: AsyncSession = Depends(get_db)):
     """Exercise verdict + recommendations from the scoreboards."""
     truth, evidence = await _recent_split(db)
     return after_action(scoreboards(truth, evidence))
+
+
+# --- OSINT TOOL (distinct situational-awareness surface) ---
+async def _osint_events(db: AsyncSession) -> list:
+    """Recent evidence/intel events for OSINT aggregation."""
+    result = await db.execute(
+        select(EventModel).filter(EventModel.channel == EVIDENCE)
+        .order_by(desc(EventModel.timestamp)).limit(OSINT_WINDOW)
+    )
+    return [_row_to_dict(e) for e in result.scalars().all()]
+
+
+@app.get("/osint/overview")
+async def osint_overview(db: AsyncSession = Depends(get_db)):
+    """Headline space + cyber situational awareness."""
+    return osint_mod.overview(await _osint_events(db))
+
+
+@app.get("/osint/satellites")
+async def osint_satellites(db: AsyncSession = Depends(get_db),
+                           q: str = None, country: str = None,
+                           limit: int = Query(500, ge=1, le=5000)):
+    """Current tracked-satellite catalog, optionally filtered."""
+    sats = osint_mod.satellites(await _osint_events(db))
+    if q:
+        ql = q.lower()
+        sats = [s for s in sats if ql in str(s["sat_name"]).lower()
+                or ql == str(s["norad_id"])]
+    if country:
+        sats = [s for s in sats if s["country"] == country.upper()]
+    return {"count": len(sats), "satellites": sats[:limit]}
+
+
+@app.get("/osint/cves")
+async def osint_cves(db: AsyncSession = Depends(get_db),
+                     kev_only: bool = False,
+                     limit: int = Query(100, ge=1, le=1000)):
+    """Current CVEs, prioritised (actively-exploited and high-EPSS first)."""
+    items = osint_mod.cves(await _osint_events(db))
+    if kev_only:
+        items = [c for c in items if c["kev"]]
+    return {"count": len(items), "cves": items[:limit]}
+
+
+@app.get("/osint/iocs")
+async def osint_iocs(db: AsyncSession = Depends(get_db),
+                     limit: int = Query(200, ge=1, le=2000)):
+    """Current threat indicators."""
+    items = osint_mod.iocs(await _osint_events(db))
+    return {"count": len(items), "iocs": items[:limit]}
+
+
+@app.get("/osint/frameworks")
+async def osint_frameworks(db: AsyncSession = Depends(get_db)):
+    """SPARTA (space) × MITRE ATT&CK coverage from observed techniques.
+
+    Reads both channels so it reflects what the adversary actually did (ground
+    truth) as well as what defenders attributed.
+    """
+    truth, evidence = await _recent_split(db)
+    return framework_coverage(truth + evidence)
 
 # --- DEFENSE / CONTAINMENT ---
 # Blue's response actions change the lab for real: a blocked source IP is
