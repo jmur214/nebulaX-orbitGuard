@@ -116,9 +116,12 @@ jobs:
       - run: python -m pytest -q services/red-team/attack-engine/tests
       # Space: RF capture decode (replay + real-feed normalization)
       - run: python -m pytest -q services/space-guard/rf-ingest/tests
-      # OSINT: satellite TLE parse/propagation, NVD CVE parse, abuse.ch IOC parse
+      # OSINT: satellite TLE parse/propagation, NVD CVE parse, abuse.ch IOC parse.
+      # Separate invocations: cve-feeder and ioc-manager both have feed.py /
+      # test_feed.py, which collide in one pytest process.
       - run: python -m pytest -q services/space-guard/sat-feed/tests
-      - run: python -m pytest -q services/intel/cve-feeder/tests services/intel/ioc-manager/tests
+      - run: python -m pytest -q services/intel/cve-feeder/tests
+      - run: python -m pytest -q services/intel/ioc-manager/tests
 
   spacecraft:
     name: Spacecraft (cFS build + mission-control integration)
