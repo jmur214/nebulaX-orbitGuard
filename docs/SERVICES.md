@@ -113,6 +113,20 @@ identically — only the flight-software internals are simulated. Shares the
 `nebulax-spacecraft` network alias with the real `spacecraft`; use one or the
 other. Tested for wire-format compatibility and the full attack-detection loop.
 
+### rf-ingest (receive-only RF pipeline)
+
+**Container:** `nebulax-rf-ingest`
+**Profile:** `space`, `full`
+
+Brings real-world RF into the space picture — **receive-only, never transmits**.
+Replays recorded ADS-B GPS-integrity and satellite-pass captures (shipped sample,
+no hardware needed) into evidence as `GNSS_INTERFERENCE`, `SATELLITE_PASS_RF` and
+`RF_SIGNAL_CAPTURED`. When the RTL-SDR Blog V4 + Raspberry Pi are connected, the
+Pi decodes locally and pushes the same record format. GPS-interference detection
+follows the GPSJam method (aircraft-reported GPS integrity). Decode logic is
+unit-tested; the sample capture is validated in CI. See
+`services/space-guard/rf-ingest/README.md`.
+
 ### mission-control (Astra-1 Mission Control)
 
 **Container:** `nebulax-mission-control`

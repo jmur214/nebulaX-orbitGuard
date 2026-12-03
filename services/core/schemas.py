@@ -19,6 +19,8 @@ class EventType(str, Enum):
     TLE_UPDATE = "TLE_UPDATE"
     SATELLITE_PASS = "SATELLITE_PASS"
     RF_SIGNAL_CAPTURED = "RF_SIGNAL_CAPTURED"
+    GNSS_INTERFERENCE = "GNSS_INTERFERENCE"  # degraded GPS integrity from RF
+    SATELLITE_PASS_RF = "SATELLITE_PASS_RF"   # a predicted pass confirmed by RF
     FINGERPRINT_UPDATE = "FINGERPRINT_UPDATE"
     # Spacecraft operations (mission control <-> Astra-1 flight software)
     SPACECRAFT_TELEMETRY = "SPACECRAFT_TELEMETRY"  # evidence: health + orbit summary

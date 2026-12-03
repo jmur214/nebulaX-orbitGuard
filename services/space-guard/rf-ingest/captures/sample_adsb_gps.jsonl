@@ -1,0 +1,11 @@
+# Sample RF capture for replay (receive-only). Synthetic sample data modeled on
+# ADS-B GPS-integrity observations and amateur satellite passes; replace with a
+# real RTL-SDR feed from the ground-station Pi (see README). No hardware needed.
+{"offset_s": 0,   "kind": "adsb_gps", "freq_mhz": 1090.0, "aircraft": 42, "gps_integrity": 0.95, "region": "Central Europe", "source": "sample"}
+{"offset_s": 30,  "kind": "signal",   "freq_mhz": 137.1,  "snr_db": 8.2, "note": "Background RF sweep", "source": "sample"}
+{"offset_s": 60,  "kind": "adsb_gps", "freq_mhz": 1090.0, "aircraft": 51, "gps_integrity": 0.78, "region": "Eastern Baltic", "source": "sample"}
+{"offset_s": 95,  "kind": "pass",     "freq_mhz": 137.1,  "snr_db": 14.6, "sat_name": "METEOR-M2", "doppler_khz": 3.1, "source": "sample"}
+{"offset_s": 130, "kind": "adsb_gps", "freq_mhz": 1090.0, "aircraft": 48, "gps_integrity": 0.34, "region": "Eastern Baltic", "source": "sample"}
+{"offset_s": 170, "kind": "adsb_gps", "freq_mhz": 1090.0, "aircraft": 45, "gps_integrity": 0.29, "region": "Eastern Baltic", "source": "sample"}
+{"offset_s": 220, "kind": "pass",     "freq_mhz": 145.825,"snr_db": 11.0, "sat_name": "ISS (ZARYA)", "doppler_khz": 2.4, "source": "sample"}
+{"offset_s": 260, "kind": "adsb_gps", "freq_mhz": 1090.0, "aircraft": 50, "gps_integrity": 0.88, "region": "Eastern Baltic", "source": "sample"}

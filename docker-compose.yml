@@ -183,6 +183,26 @@ services:
         limits:
           memory: 256M
 
+  # Receive-only RF pipeline: replays recorded ADS-B GPS-integrity and
+  # satellite-pass captures into the space picture (no hardware). Point at the
+  # ground-station Pi's feed for real RTL-SDR. See services/.../rf-ingest/README.
+  rf-ingest:
+    build: ./services/space-guard/rf-ingest
+    container_name: nebulax-rf-ingest
+    profiles: ["space", "full"]
+    environment:
+      - CORE_HOST=nebulax-core
+    networks:
+      - nebulax-net
+    depends_on:
+      - core-api
+    volumes:
+      - ./services/space-guard/rf-ingest:/app
+    deploy:
+      resources:
+        limits:
+          memory: 96M
+
   # --- TARGET ENVIRONMENT ---
   target-web:
     build: ./services/target/public-web

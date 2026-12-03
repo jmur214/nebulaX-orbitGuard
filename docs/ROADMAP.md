@@ -8,7 +8,7 @@ Replaces `NebulaX_Master_Plan.md` (Dec 2025). Loose buckets, not a Gantt chart �
 
 > **Direction changed 2026-12-02 — see [VISION.md](VISION.md).** The build order there supersedes the old Phase 2 (DEFCON reconciliation) and Phase 3 (dashboard polish).
 
-- **Build step 4 — grow the exercise.** More red techniques and blue responses; a director timeline/after-action view; optional RTL-SDR feeds when the hardware arrives (VISION.md).
+- **Build step 4 — ongoing.** Done: adversary kill-chain + profiles, blue containment, director timeline/after-action, receive-only RF replay (hardware-ready). Pending **your hardware**: wire the RTL-SDR Blog V4 + Raspberry Pi into `rf-ingest` for live ADS-B GPS-interference and real satellite-pass capture (replace replay with the Pi feed). Further techniques/responses can be added incrementally.
 - **Smoke-test the resource overhaul end-to-end.** Build the shared base, build every service against it, confirm nothing regressed. Concretely: `./scripts/build_base.sh && docker compose --profile full build && docker compose --profile minimal up` should yield a working `/space` with country-attributed satellites.
 
 > Done in build step 3 + laptop fit (2026-12-03): four-role `/scores` and per-role dashboards (one fused DEFCON), lightweight spacecraft simulator, lean `scenario` profile, `docs/RUNNING.md`.
