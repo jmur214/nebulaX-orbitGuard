@@ -331,6 +331,69 @@ async def osint_iocs(db: AsyncSession = Depends(get_db),
     return {"count": len(items), "iocs": items[:limit]}
 
 
+@app.get("/osint/space")
+async def osint_space(db: AsyncSession = Depends(get_db)):
+    """Space situational awareness: conjunctions, launches, space weather."""
+    return osint_mod.space_sa(await _osint_events(db))
+
+
+@app.get("/osint/lookup")
+async def osint_lookup(indicator: str = Query(..., min_length=1, max_length=256),
+                       db: AsyncSession = Depends(get_db)):
+    """Reputation check for an IP / domain / hash / satellite / CVE."""
+    return osint_mod.lookup(await _osint_events(db), indicator)
+
+
+@app.get("/osint/risk")
+async def osint_risk(db: AsyncSession = Depends(get_db)):
+    """Per-satellite operational risk (conjunctions fused with the environment)."""
+    return osint_mod.risk(await _osint_events(db))
+
+
+# Watchlist (in-memory, like the blocklist — a lab resets cleanly).
+import itertools  # noqa: E402
+from watchlist import evaluate as evaluate_watchlist  # noqa: E402
+
+_watchlist: list = []
+_watch_ids = itertools.count(1)
+WATCH_TYPES = {"satellite", "ip", "cve", "keyword"}
+
+
+class WatchItem(BaseModel):
+    type: str
+    value: str
+    label: Optional[str] = None
+
+
+@app.get("/osint/watchlist")
+async def osint_watchlist():
+    return {"watchlist": _watchlist}
+
+
+@app.post("/osint/watchlist")
+async def osint_watchlist_add(item: WatchItem):
+    if item.type not in WATCH_TYPES:
+        raise HTTPException(status_code=422, detail=f"type must be one of {sorted(WATCH_TYPES)}")
+    entry = {"id": next(_watch_ids), "type": item.type, "value": item.value,
+             "label": item.label or item.value}
+    _watchlist.append(entry)
+    return entry
+
+
+@app.delete("/osint/watchlist/{watch_id}")
+async def osint_watchlist_delete(watch_id: int):
+    before = len(_watchlist)
+    _watchlist[:] = [w for w in _watchlist if w["id"] != watch_id]
+    return {"removed": before - len(_watchlist)}
+
+
+@app.get("/osint/watchlist/hits")
+async def osint_watchlist_hits(db: AsyncSession = Depends(get_db)):
+    """Current OSINT that matches the watchlist — the alert view."""
+    hits = evaluate_watchlist(_watchlist, await _osint_events(db))
+    return {"count": len(hits), "hits": hits}
+
+
 @app.get("/osint/frameworks")
 async def osint_frameworks(db: AsyncSession = Depends(get_db)):
     """SPARTA (space) × MITRE ATT&CK coverage from observed techniques.

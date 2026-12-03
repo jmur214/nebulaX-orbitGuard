@@ -225,6 +225,31 @@ services:
         limits:
           memory: 192M
 
+  # Space situational-awareness feeder for the OSINT tool: upcoming launches
+  # (Launch Library 2), geomagnetic activity (NOAA SWPC planetary K-index) and
+  # conjunction / close-approach warnings. Each source is live-when-reachable
+  # with a bundled cached fallback, so the OSINT board is never empty — demo-safe
+  # and tool-ready. See services/space-guard/space-intel/.
+  space-intel:
+    build: ./services/space-guard/space-intel
+    container_name: nebulax-space-intel
+    profiles: ["scenario", "space", "full", "intel"]
+    command: python -u main.py
+    environment:
+      - CORE_HOST=nebulax-core
+    networks:
+      - nebulax-net
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - core-api
+    volumes:
+      - ./services/space-guard/space-intel:/app
+    deploy:
+      resources:
+        limits:
+          memory: 96M
+
   # --- TARGET ENVIRONMENT ---
   target-web:
     build: ./services/target/public-web

@@ -105,3 +105,85 @@ async def test_cves_kev_only(client):
 async def test_iocs_endpoint(client):
     await seed(client)
     assert (await client.get("/osint/iocs")).json()["count"] == 1
+
+
+def test_space_sa_conjunctions_sorted_and_weather():
+    events = [
+        ev("CONJUNCTION", severity="MEDIUM", payload={"primary": "A", "secondary": "B", "miss_distance_km": 18.0}),
+        ev("CONJUNCTION", severity="CRITICAL", payload={"primary": "C", "secondary": "D", "miss_distance_km": 0.8}),
+        ev("LAUNCH_UPCOMING", payload={"name": "Falcon 9", "net": "2026-12-05T14:20:00Z"}),
+        ev("SPACE_WEATHER", severity="MEDIUM", payload={"kp_index": 6.0, "geomagnetic_storm": True}),
+    ]
+    sa = osint.space_sa(events)
+    assert [c["primary"] for c in sa["conjunctions"]] == ["C", "A"]   # closest first
+    assert len(sa["launches"]) == 1
+    assert sa["space_weather"]["geomagnetic_storm"] is True
+
+
+def test_overview_includes_space_sa():
+    events = [
+        ev("CONJUNCTION", payload={"primary": "A", "secondary": "B", "miss_distance_km": 0.5}),
+        ev("SPACE_WEATHER", payload={"kp_index": 7.0, "geomagnetic_storm": True}),
+    ]
+    o = osint.overview(events)
+    assert o["space_sa"]["conjunction_warnings"] == 1
+    assert o["space_sa"]["critical_conjunctions"] == 1
+    assert o["space_sa"]["geomagnetic_storm"] is True
+    assert o["space_sa"]["kp_index"] == 7.0
+
+
+async def test_space_endpoint(client):
+    await client.post("/events/ingest", json=make_event(origin_module="space.space-intel",
+                      event_type="CONJUNCTION", severity="CRITICAL",
+                      payload={"primary": "ASTRA-1", "secondary": "DEBRIS", "miss_distance_km": 0.8}))
+    body = (await client.get("/osint/space")).json()
+    assert len(body["conjunctions"]) == 1
+    assert body["conjunctions"][0]["primary"] == "ASTRA-1"
+
+
+# --- lookup + risk --------------------------------------------------------
+
+def test_lookup_known_bad_ip():
+    events = [ev("IOC_REPORT", payload={"ioc": "45.142.212.61", "malware": "Emotet"})]
+    r = osint.lookup(events, "45.142.212.61")
+    assert r["known_bad"] is True
+    assert r["matches"][0]["malware"] == "Emotet"
+
+
+def test_lookup_clean():
+    r = osint.lookup([], "8.8.8.8")
+    assert r["known_bad"] is False and r["match_count"] == 0
+
+
+def test_lookup_satellite_and_cve():
+    events = [ev("TLE_UPDATE", payload={"sat_name": "ISS (ZARYA)", "norad_id": 25544, "country": "US"}),
+              ev("VULN_REPORT", severity="CRITICAL", payload={"cve_id": "CVE-2021-44228", "cvss": 10.0})]
+    assert osint.lookup(events, "25544")["matches"][0]["kind"] == "satellite"
+    assert osint.lookup(events, "cve-2021-44228")["matches"][0]["kind"] == "cve"
+
+
+def test_risk_fuses_conjunction_and_environment():
+    events = [
+        ev("TLE_UPDATE", payload={"sat_name": "ASTRA-1", "country": "US"}),
+        ev("CONJUNCTION", payload={"primary": "ASTRA-1", "secondary": "DEB", "miss_distance_km": 0.5}),
+        ev("SPACE_WEATHER", payload={"geomagnetic_storm": True, "kp_index": 7}),
+        ev("GNSS_INTERFERENCE", severity="HIGH", payload={"region": "Baltic"}),
+        ev("VULN_REPORT", severity="CRITICAL", payload={"cve_id": "CVE-2021-44228", "kev": True,
+                                                        "description": "Apache Log4j2 RCE"}),
+    ]
+    r = osint.risk(events)
+    assert r["environment"]["geomagnetic_storm"] is True
+    assert r["environment"]["gnss_interference"] is True
+    assert r["environment"]["active_ground_segment_cves"] == 1    # log4j matches
+    top = r["satellites_at_risk"][0]
+    assert top["sat_name"] == "ASTRA-1"
+    assert top["risk_level"] == "CRITICAL"       # 50 (sub-1km) + 15 storm + 10 gnss + 5 cve
+    assert top["closest_conjunction_km"] == 0.5
+
+
+async def test_lookup_and_risk_endpoints(client):
+    await client.post("/events/ingest", json=make_event(origin_module="intel.ioc-manager",
+                      event_type="IOC_REPORT", severity="HIGH",
+                      payload={"ioc": "45.142.212.61", "malware": "Emotet"}))
+    assert (await client.get("/osint/lookup", params={"indicator": "45.142.212.61"})).json()["known_bad"] is True
+    assert "satellites_at_risk" in (await client.get("/osint/risk")).json()

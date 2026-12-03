@@ -1,0 +1,5 @@
+[
+  {"sat_a": "ASTRA-1 (LEO IMAGING)", "sat_b": "COSMOS 2251 DEB", "tca": "2026-12-04T03:12:00Z", "miss_km": 0.8, "prob": 0.0004, "source": "SOCRATES"},
+  {"sat_a": "NOAA 19", "sat_b": "FENGYUN 1C DEB", "tca": "2026-12-04T11:40:00Z", "miss_km": 3.2, "prob": 0.00008, "source": "SOCRATES"},
+  {"sat_a": "ISS (ZARYA)", "sat_b": "SL-16 R/B", "tca": "2026-12-05T06:05:00Z", "miss_km": 18.0, "prob": 0.000005, "source": "SOCRATES"}
+]
