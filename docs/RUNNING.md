@@ -15,8 +15,16 @@ much disk, memory, and build time they ask for.
 | **Scenario (lean, all-Docker)** | `./scripts/run-scenario.sh` | ~10 | The full red → blue → space story end-to-end, with the **spacecraft simulator** (no cFS build). Blue detects from logs — no host-networking. | ~2.5–3 GB disk, ~4 GB RAM |
 | **Full (beefy machine)** | `docker compose --profile full up` | ~20 | Everything in Docker, including **real NASA cFS** flight software and the ML satellite tracker | ~6–7 GB disk, ~8 GB RAM |
 
-Open <http://localhost:3000> → `/red`, `/blue`, `/space`, `/fusion`.
+Open <http://localhost:3000>. The root chooses between the two surfaces:
+**The Range** (the wargame — `/range` → `/red`, `/blue`, `/space`, `/fusion`) and
+the **OSINT Tool** (`/osint` — the standalone space + cyber situational-awareness
+console, open, no login).
 Mission control: <http://localhost:8001/status>. Scores: <http://localhost:8000/scores>.
+
+> The OSINT tool needs its feeders running to show data. The `scenario` and
+> `full` profiles include them; with `./dev.sh`, add `--osint`
+> (`./dev.sh --auto-dashboard --osint`). The feeders are live-when-reachable and
+> cached-when-not, so the tool populates within a minute or two either way.
 
 ## The spacecraft: simulator vs. real cFS
 

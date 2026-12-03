@@ -9,6 +9,8 @@
 #   --no-space        Skip space-tracker + ground-station
 #   --no-tail         Don't follow backend logs at the end
 #   --auto-dashboard  Also start "npm run dev" in services/dashboard in the background
+#   --osint           Also start the OSINT feeders so the /osint tool has data
+#                     (sat-feed, cve-feeder, ioc-manager, space-intel)
 #   --minimal         Use the docker-compose "minimal" profile (core + space only)
 #   -h, --help        Show this help
 #
@@ -29,12 +31,14 @@ INCLUDE_SPACE=1
 FOLLOW_LOGS=1
 AUTO_DASHBOARD=0
 USE_MINIMAL_PROFILE=0
+INCLUDE_OSINT=0
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --no-space)        INCLUDE_SPACE=0; shift ;;
         --no-tail)         FOLLOW_LOGS=0; shift ;;
         --auto-dashboard)  AUTO_DASHBOARD=1; shift ;;
+        --osint)           INCLUDE_OSINT=1; shift ;;
         --minimal)         USE_MINIMAL_PROFILE=1; shift ;;
         -h|--help)
             grep -E '^# ' "$0" | sed 's/^# \{0,1\}//'
@@ -61,6 +65,10 @@ else
     SERVICES=(postgres redis core-api)
     if [[ $INCLUDE_SPACE -eq 1 ]]; then
         SERVICES+=(space-tracker ground-station)
+    fi
+    if [[ $INCLUDE_OSINT -eq 1 ]]; then
+        # Feeders that populate the standalone OSINT tool (/osint).
+        SERVICES+=(sat-feed cve-feeder ioc-manager space-intel)
     fi
     echo -e "\n${GREEN}Starting: ${SERVICES[*]}${NC}"
     docker compose up -d "${SERVICES[@]}"
@@ -96,6 +104,14 @@ else
     echo -e "  → open ${CYAN}http://localhost:3000${NC}"
 fi
 
+echo ""
+echo -e "${CYAN}Open http://localhost:3000${NC} → choose a surface:"
+echo -e "  • ${GREEN}The Range${NC} (wargame): /range → /red /blue /space /fusion"
+if [[ $INCLUDE_OSINT -eq 1 ]]; then
+    echo -e "  • ${GREEN}OSINT Tool${NC}: /osint  (feeders running — data will populate shortly)"
+else
+    echo -e "  • ${YELLOW}OSINT Tool${NC}: /osint  (re-run with ${CYAN}--osint${NC} to populate it with data)"
+fi
 echo ""
 echo -e "Logs:       ${YELLOW}docker compose logs -f <service>${NC}"
 echo -e "Stop all:   ${YELLOW}docker compose down${NC}"

@@ -23,7 +23,9 @@ docker compose --profile scenario up -d --build
 cat <<'EOF'
 
 ==> Scenario is starting. Open:
-    Dashboard        http://localhost:3000   (/red /blue /space /fusion)
+    Dashboard        http://localhost:3000   → pick a surface:
+                       • The Range (wargame): /range → /red /blue /space /fusion
+                       • OSINT Tool:          /osint  (space + cyber SA, open)
     Mission Control  http://localhost:8001/status
     Core API         http://localhost:8000/scores
 
