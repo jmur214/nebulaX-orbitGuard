@@ -42,9 +42,10 @@ The full docs index lives at [docs/README.md](docs/README.md). Recent changes ar
 - **Blue team** — detects from evidence only (victim logs + a real Suricata sensor), then **contains** the attacker for real (blocks the source IP, which the targets enforce). Scored on coverage, time-to-detect and time-to-contain.
 - **Target environment** — intentionally vulnerable Flask app + simulated identity/SMB services.
 - **Space segment** — Astra-1 runs real NASA cFS flight software (or a faithful simulator); mission control commands it over CCSDS and catches unauthorized commands from telemetry alone. Receive-only RF replay brings in GPS-interference and satellite passes (RTL-SDR-ready).
-- **Real OSINT ingestion** — live NORAD satellite TLEs (CelesTrak), CVEs (NVD), and botnet C2 indicators (abuse.ch), each with a cached fallback so it works offline too. Makes it a tool, not just a demo. See [docs/OSINT.md](docs/OSINT.md).
+- **Real OSINT ingestion** — live NORAD satellite TLEs (CelesTrak), CVEs (NVD) enriched with CISA KEV + FIRST EPSS, botnet C2 indicators (abuse.ch), and space SA (launches, NOAA space weather, conjunction warnings), each with a cached fallback so it works offline too. Makes it a tool, not just a demo. See [docs/OSINT.md](docs/OSINT.md).
+- **OSINT tool (a second surface)** — the same live intel, as a standalone space + cyber situational-awareness console (`/osint`, open, no login): satellite catalog, CVEs ranked by KEV→EPSS→CVSS, indicators, conjunctions/launches/space weather, per-satellite risk fusion, SPARTA×ATT&CK coverage, indicator lookup, watchlists with alerting, and an exportable report. One platform, two surfaces.
 - **Four roles, four scoreboards** — Red, Blue, Space Ops and a Director with a cross-domain timeline, after-action report, and one fused DEFCON (`/scores`, `/director/*`).
-- **Fusion Center** — Next.js dashboard with a per-role view for each.
+- **Fusion Center** — Next.js dashboard with a per-role view for each, plus the OSINT tool.
 
 See a full run in one command (no Docker): `./scripts/demo-local.sh`.
 

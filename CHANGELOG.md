@@ -2,6 +2,42 @@
 
 Notable changes to NebulaX/OrbitGuard, newest first. For current state, see [docs/STATUS.md](docs/STATUS.md); for the future, see [docs/ROADMAP.md](docs/ROADMAP.md).
 
+## 2026-12-03 — The OSINT tool (second surface)
+
+Turns the real-OSINT data into a standalone **space + cyber situational-awareness
+tool** that is distinct from, but part of, the wargame — one platform, two
+surfaces over the same event bus. The platform root (`/`) now chooses between
+**The Range** (the wargame, `/range`) and the **OSINT Tool** (`/osint`, open, no
+login).
+
+- **`/osint` API (core, `osint.py` — pure, unit-tested).** `overview`,
+  `satellites` (search/filter), `cves` (KEV→EPSS→CVSS priority), `iocs`, `space`
+  (conjunctions/launches/weather), `risk`, `lookup`, `frameworks`, `watchlist`
+  (+ `/hits`), `report`.
+- **CVE enrichment.** `cve-feeder` now enriches `VULN_REPORT` with CISA KEV
+  (actively-exploited, ransomware flag) and FIRST EPSS (exploit probability),
+  live-or-cached; KEV raises severity.
+- **Space SA feeder (`space-guard/space-intel`, new).** Launch Library 2
+  launches, NOAA SWPC planetary K-index (geomagnetic-storm detection), and
+  conjunction/close-approach warnings (CDM/SOCRATES) → `LAUNCH_UPCOMING`,
+  `SPACE_WEATHER`, `CONJUNCTION`. Cached fallback; `scenario`/`space`/`full`/`intel`.
+- **Fusion & risk.** `/osint/risk` scores each satellite from its closest
+  conjunction and a shared environment factor (geomagnetic storm, GNSS
+  interference, actively-exploited **ground-segment** CVEs) — the cyber feeds now
+  move the space risk picture.
+- **Frameworks.** `/osint/frameworks` maps observed ATT&CK techniques onto a
+  curated SPARTA (space) tactic/technique matrix.
+- **Watchlists + alerting.** Watch a satellite / IP / CVE / keyword; `/hits`
+  returns severity-ranked matches against live intel with a reason.
+- **Report export.** `/osint/report?format=html|md|json` — a clean, print-friendly
+  browser report, Markdown for tickets, or JSON for machines.
+- **Dashboard.** New `/osint` console (9 views, amber "intel" identity distinct
+  from the Range) and a platform root chooser; the wargame mission-select moved
+  to `/range`. Fixed a tab-switch crash (views no longer receive the previous
+  tab's data shape) and hardened every view against unexpected shapes.
+- compose: `space-intel` added (96M cap); CI: space-intel parser tests +
+  report/osint/watchlist/frameworks core tests. ~100 core tests.
+
 ## 2026-12-03 — Real OSINT ingestion (demo + tool)
 
 Feeds real open-source intelligence in, so the project works as a tool, not only

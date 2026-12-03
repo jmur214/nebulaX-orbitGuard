@@ -20,10 +20,66 @@ makes it reliable:
 | **Vulnerabilities** | `intel/cve-feeder` | [NVD CVE 2.0 API](https://nvd.nist.gov/developers/vulnerabilities) | optional (`NVD_API_KEY` raises the rate limit) | `VULN_REPORT` |
 | **Threat intel (IOCs)** | `intel/ioc-manager` | [abuse.ch Feodo Tracker](https://feodotracker.abuse.ch) botnet C2 IPs; [ThreatFox](https://threatfox.abuse.ch) with a free `THREATFOX_API_KEY` | no (Feodo) / free key (ThreatFox) | `IOC_REPORT` |
 | **GNSS interference / RF** | `space-guard/rf-ingest` | RTL-SDR feed or recorded captures (GPSJam-style ADS-B) | no | `GNSS_INTERFERENCE`, `SATELLITE_PASS_RF` |
+| **CVE exploitation enrichment** | `intel/cve-feeder` | [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) (actively exploited) + [FIRST EPSS](https://www.first.org/epss/) (exploit probability) | no | enriches `VULN_REPORT` (`kev`, `kev_ransomware`, `epss`) |
+| **Space SA** | `space-guard/space-intel` | [Launch Library 2](https://thespacedevs.com) launches; [NOAA SWPC](https://www.swpc.noaa.gov) planetary K-index; Space-Track CDM / CelesTrak SOCRATES conjunctions | no | `LAUNCH_UPCOMING`, `SPACE_WEATHER`, `CONJUNCTION` |
 
 The heavy `space-guard/space-tracker` is the richer satellite path (live TLEs +
 ML country attribution + the six-module war detector); `sat-feed` is the lean,
 always-works alternative used in the `scenario` profile.
+
+## The OSINT tool — surface 02
+
+The platform has **two surfaces over one event bus**: the wargame *Range* and a
+standalone **OSINT tool** (`/osint` in the dashboard — open, no login). The tool
+reads the intel subset of events and presents current space + cyber situational
+awareness independent of any exercise, so the same system is both a demo *and* a
+real analyst tool. Views: overview, satellite catalog (search/filter), CVEs
+prioritised by KEV→EPSS→CVSS, threat indicators, space SA (conjunctions /
+launches / space weather), per-satellite risk, SPARTA×ATT&CK coverage, indicator
+lookup, and watchlists with live alerting.
+
+### The `/osint` API (core)
+
+All pure aggregation over the event store (`services/core/osint.py`), unit-tested
+without a DB:
+
+| Endpoint | What |
+|---|---|
+| `GET /osint/overview` | headline tiles (satellites, cyber, RF, space SA) |
+| `GET /osint/satellites?q=&country=` | tracked-satellite catalog |
+| `GET /osint/cves?kev_only=` | CVEs, actively-exploited and high-EPSS first |
+| `GET /osint/iocs` | current threat indicators |
+| `GET /osint/space` | conjunctions (closest first), launches, space weather |
+| `GET /osint/risk` | per-satellite risk: conjunction × environment |
+| `GET /osint/lookup?indicator=` | reputation across IOCs / satellites / CVEs |
+| `GET /osint/frameworks` | SPARTA (space) × MITRE ATT&CK coverage |
+| `GET /osint/watchlist` (+ `POST`, `DELETE /{id}`, `GET /hits`) | analyst watches + alerts |
+| `GET /osint/report?format=html\|md\|json` | exportable situational-awareness report |
+
+### Fusion & risk
+
+`/osint/risk` is the fusion layer: it scores each satellite from its closest
+conjunction (≤1 km, ≤5 km, ≤25 km) and raises every satellite by a shared
+*environmental* factor — geomagnetic storm (NOAA Kp ≥ 5), GNSS interference, and
+the count of **actively-exploited ground-segment CVEs** (KEV CVEs whose text
+matches common ground-segment IT: OpenSSH, VPN appliances, Apache, SCADA, GPSD,
+…). That ties the cyber feeds to the space picture: a KEV in the ground segment
+during a storm lifts the whole constellation's risk.
+
+### Watchlists + alerting
+
+Add a watch (`satellite` / `ip` / `cve` / `keyword`); `/osint/watchlist/hits`
+matches it against current intel and returns severity-ranked alerts with a
+reason — a close approach to a watched satellite, a watched IP seen in the IOC
+feed, a watched CVE going KEV. In-memory, like the containment blocklist, so a
+lab resets cleanly.
+
+### Report export
+
+`/osint/report` renders the current picture as a single shareable document:
+`html` (a clean, print-friendly browser view — the dashboard's **Export Report**
+button), `md` (Markdown for tickets/notes), or `json` (machine-readable). Built
+by `services/core/report.py`, HTML-escaped and self-contained.
 
 ## Satellites and the globe
 
@@ -40,8 +96,9 @@ same reliability fix applied to the globe's imagery.
 - **In a cloud environment** (Codespaces / Claude Code on the web): the OSINT
   hosts must be on the environment's network allowlist —
   `celestrak.org`, `services.nvd.nist.gov`, `feodotracker.abuse.ch`,
-  `threatfox-api.abuse.ch`. A per-repo environment with these is the clean way;
-  otherwise the connectors run on cached data.
+  `threatfox-api.abuse.ch`, `www.cisa.gov`, `api.first.org`,
+  `ll.thespacedevs.com`, `services.swpc.noaa.gov`. A per-repo environment with
+  these is the clean way; otherwise the connectors run on cached data.
 - **API keys** (optional) go in the environment, never the repo: `NVD_API_KEY`,
   `THREATFOX_API_KEY`.
 
@@ -53,6 +110,8 @@ same reliability fix applied to the globe's imagery.
 | `MAX_SATS` | `120` | sat-feed — cap for a readable globe |
 | `NVD_API_KEY` | _(unset)_ | cve-feeder — optional, higher NVD rate limit |
 | `THREATFOX_API_KEY` | _(unset)_ | ioc-manager — use ThreatFox instead of Feodo |
+| `SPACE_INTEL_REFRESH_MIN` | `60` | space-intel — launches/weather/conjunction refresh |
+| `CONJUNCTION_URL` | _(unset)_ | space-intel — JSON CDM feed; else bundled sample |
 
 ## Legal / ToS
 

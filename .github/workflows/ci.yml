@@ -216,3 +216,14 @@ jobs:
           grep -q "NaturalEarthII" src/components/SatelliteGlobe.js
           grep -q "baseLayer={false}" src/components/SatelliteGlobe.js
           ! grep -q "imageryProvider={false}" src/components/SatelliteGlobe.js
+      # OSINT tool: the second surface must build and the platform root must
+      # offer both surfaces (the Range wargame and the standalone OSINT tool).
+      - name: OSINT tool + platform chooser are present
+        run: |
+          test -f src/pages/osint.js
+          test -f src/pages/range.js
+          test -f src/components/osint/ui.js
+          test -d .next/server/pages && test -f .next/server/pages/osint.html
+          grep -q '/osint' src/pages/index.js
+          grep -q '/range' src/pages/index.js
+          grep -q '/osint/report' src/pages/osint.js

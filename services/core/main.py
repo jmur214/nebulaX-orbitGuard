@@ -223,6 +223,8 @@ async def get_recent_truth(
 from scoring import scoreboards  # noqa: E402
 from director import timeline as director_timeline, after_action  # noqa: E402
 import osint as osint_mod  # noqa: E402
+import report as report_mod  # noqa: E402
+from fastapi.responses import HTMLResponse, PlainTextResponse, JSONResponse  # noqa: E402
 from frameworks import coverage as framework_coverage  # noqa: E402
 
 # OSINT reads a wider window than the exercise scoreboards — it is reference
@@ -403,6 +405,23 @@ async def osint_frameworks(db: AsyncSession = Depends(get_db)):
     """
     truth, evidence = await _recent_split(db)
     return framework_coverage(truth + evidence)
+
+
+@app.get("/osint/report")
+async def osint_report(format: str = Query("html", pattern="^(html|md|json)$"),
+                       db: AsyncSession = Depends(get_db)):
+    """Exportable situational-awareness report — what makes the OSINT view a tool.
+
+    format=html (default) renders a clean browser/print view; md gives Markdown
+    for notes/tickets; json gives the structured payload for machines.
+    """
+    rpt = report_mod.build(await _osint_events(db))
+    if format == "json":
+        return JSONResponse(rpt)
+    if format == "md":
+        return PlainTextResponse(report_mod.render_markdown(rpt),
+                                 media_type="text/markdown; charset=utf-8")
+    return HTMLResponse(report_mod.render_html(rpt))
 
 # --- DEFENSE / CONTAINMENT ---
 # Blue's response actions change the lab for real: a blocked source IP is
