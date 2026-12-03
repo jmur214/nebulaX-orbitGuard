@@ -195,3 +195,16 @@ jobs:
           cache-dependency-path: services/dashboard/package-lock.json
       - run: npm ci --no-audit --no-fund
       - run: npm run build
+      # Globe-imagery guard: the 3D globe's base map is the bundled Natural Earth
+      # imagery (so it never depends on a Cesium Ion token/internet to render).
+      # Assert the asset-copy step produces those tiles and the code still uses
+      # them — this is the piece that has historically failed to load.
+      - name: Copy Cesium runtime assets (as the Dockerfiles do)
+        run: mkdir -p public/cesium && cp -r node_modules/cesium/Build/Cesium/* public/cesium/
+      - name: Natural Earth base tiles are present
+        run: test -f public/cesium/Assets/Textures/NaturalEarthII/tilemapresource.xml
+      - name: Globe loads bundled imagery (not the failing Ion default)
+        run: |
+          grep -q "NaturalEarthII" src/components/SatelliteGlobe.js
+          grep -q "baseLayer={false}" src/components/SatelliteGlobe.js
+          ! grep -q "imageryProvider={false}" src/components/SatelliteGlobe.js
