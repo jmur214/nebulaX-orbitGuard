@@ -99,6 +99,18 @@ Runs the cFS demo build: CFE core plus the lab apps. Commands arrive on UDP
 a documented cFS-demo property and the weakness the command-link attack targets.
 See `services/space-guard/spacecraft-cfs/README.md`.
 
+### sat-feed (lean satellite OSINT)
+
+**Container:** `nebulax-sat-feed` · **Profile:** `scenario`
+
+Populates the 3D globe with real satellites **without** the heavy ML tracker:
+fetches live NORAD TLEs from CelesTrak (`CELESTRAK_GROUP`, default `visual`),
+propagates each to a current sub-point with Skyfield, and emits positioned
+`TLE_UPDATE` events. Bundled cached real TLE set as offline fallback, so the
+globe is never empty. Country colouring from a bundled NORAD lookup. The richer
+`space-tracker` (ML attribution + war detector) runs in the other profiles. See
+[OSINT.md](OSINT.md).
+
 ### spacecraft-sim (Astra-1 simulator)
 
 **Container:** `nebulax-spacecraft-sim`
@@ -604,29 +616,22 @@ Maps alert events to compliance framework clauses.
 
 ### cve-feeder
 
-**Container:** `nebulax-cve-feeder`
-**Profile:** `intel`, `full`
-**Cycle interval:** 20 seconds (50% fire rate)
+**Container:** `nebulax-cve-feeder` · **Profile:** `intel`, `full`, `scenario`
 
-Simulates real-time vulnerability intelligence feed ingestion.
+Real vulnerability OSINT: pulls recently-modified CVEs from the **NVD CVE 2.0
+API** and republishes them as `VULN_REPORT` events (CVE id, CVSS, severity,
+description). Cached fallback keeps it running offline. `NVD_API_KEY` optional
+(higher rate limit). Parser unit-tested against the real NVD response shape. See
+[OSINT.md](OSINT.md).
 
-**Simulated CVEs:**
-- `CVE-2024-3094` (XZ Utils backdoor)
-- `CVE-2023-44487` (HTTP/2 Rapid Reset)
-- `CVE-2021-44228` (Log4Shell)
-
-**Events published:**
-- `VULN_REPORT` (HIGH) — CVE ID, CVSS score, affected component
-
----
 
 ### ioc-manager
 
-**Container:** `nebulax-ioc-manager`
-**Profile:** `intel`, `full`
-**Cycle interval:** 30 seconds (40% fire rate)
+**Container:** `nebulax-ioc-manager` · **Profile:** `intel`, `full`, `scenario`
 
-Simulates Indicators of Compromise synchronization from a threat intelligence platform (AlienVault OTX).
-
-**Events published:**
-- `INFO` — IOC count, source (`AlienVault OTX`), sync status
+Real threat-intel OSINT: pulls active botnet C2 indicators from **abuse.ch**
+(Feodo Tracker by default, no key; ThreatFox with a free `THREATFOX_API_KEY`)
+and republishes them as `IOC_REPORT` events (IP/domain/hash, malware family,
+source). IP indicators carry `related_ip` so blue can cross-reference them
+against observed traffic. Cached fallback; parser unit-tested. See
+[OSINT.md](OSINT.md).

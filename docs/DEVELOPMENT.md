@@ -72,6 +72,9 @@ Set in `.env` at repo root.
 |---|---|---|
 | `DATABASE_URL` | `postgresql+asyncpg://admin:nebulax_secret@nebulax-db:5432/nebulax_core` | Postgres connection |
 | `REDIS_URL` | `redis://nebulax-bus:6379/0` | Redis pub/sub + orbit cache |
+| `CELESTRAK_GROUP` / `MAX_SATS` | `visual` / `120` | sat-feed: which real satellite set to track and the globe cap. |
+| `NVD_API_KEY` | _(unset)_ | cve-feeder: optional, raises the NVD rate limit. |
+| `THREATFOX_API_KEY` | _(unset)_ | ioc-manager: use abuse.ch ThreatFox instead of Feodo Tracker. |
 | `ADVERSARY_PROFILE` | `noisy` | Red operator profile: `noisy`, `stealthy`, or `state_actor` (the one that targets the satellite). |
 | `AUTO_CONTAIN` | `true` | Blue auto-blocks a source IP on HIGH/CRITICAL detections. `false` = alert-only. |
 | `CMD_PORT`/`TLM_PORT`/`TLM_INTERVAL` | 1234 / 2234 / 1.0 | Spacecraft-sim ports and telemetry cadence. |

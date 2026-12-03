@@ -107,7 +107,7 @@ jobs:
           python-version: "3.11"
       - name: Install Suricata (Ubuntu package; ruleset verified on 7.0.3 and 8.0.3)
         run: sudo apt-get update && sudo apt-get install -y suricata && suricata -V
-      - run: pip install pytest==9.0.3 requests==2.31.0
+      - run: pip install pytest==9.0.3 requests==2.31.0 skyfield==1.46 "numpy==1.26.4"
       # Blue: correlation rules over evidence + auto-containment decision
       - run: python -m pytest -q services/blue-team/detection-engine/tests
       # Blue: eve.json shipper + replay of captured lab traffic through the ruleset
@@ -116,6 +116,9 @@ jobs:
       - run: python -m pytest -q services/red-team/attack-engine/tests
       # Space: RF capture decode (replay + real-feed normalization)
       - run: python -m pytest -q services/space-guard/rf-ingest/tests
+      # OSINT: satellite TLE parse/propagation, NVD CVE parse, abuse.ch IOC parse
+      - run: python -m pytest -q services/space-guard/sat-feed/tests
+      - run: python -m pytest -q services/intel/cve-feeder/tests services/intel/ioc-manager/tests
 
   spacecraft:
     name: Spacecraft (cFS build + mission-control integration)

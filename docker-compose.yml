@@ -203,6 +203,28 @@ services:
         limits:
           memory: 96M
 
+  # Lean satellite feeder: real NORAD TLEs from CelesTrak (cached fallback),
+  # propagated to live positions, to populate the globe WITHOUT the heavy ML
+  # space-tracker. Used in the lean `scenario`; the other profiles use the full
+  # space-tracker (ML attribution + war detector), so this stays scenario-only
+  # to avoid two TLE sources at once. See services/space-guard/sat-feed/.
+  sat-feed:
+    build: ./services/space-guard/sat-feed
+    container_name: nebulax-sat-feed
+    profiles: ["scenario"]
+    environment:
+      - CORE_HOST=nebulax-core
+    networks:
+      - nebulax-net
+    depends_on:
+      - core-api
+    volumes:
+      - ./services/space-guard/sat-feed:/app
+    deploy:
+      resources:
+        limits:
+          memory: 192M
+
   # --- TARGET ENVIRONMENT ---
   target-web:
     build: ./services/target/public-web
@@ -587,7 +609,7 @@ services:
   cve-feeder:
     build: ./services/intel/cve-feeder
     container_name: nebulax-cve-feeder
-    profiles: ["intel", "full"]
+    profiles: ["intel", "full", "scenario"]
     command: python -u main.py
     environment:
       - CORE_HOST=nebulax-core
@@ -599,11 +621,15 @@ services:
       - core-api
     volumes:
       - ./services/intel/cve-feeder:/app
+    deploy:
+      resources:
+        limits:
+          memory: 96M
 
   ioc-manager:
     build: ./services/intel/ioc-manager
     container_name: nebulax-ioc-manager
-    profiles: ["intel", "full"]
+    profiles: ["intel", "full", "scenario"]
     command: python -u main.py
     environment:
       - CORE_HOST=nebulax-core
@@ -615,6 +641,10 @@ services:
       - core-api
     volumes:
       - ./services/intel/ioc-manager:/app
+    deploy:
+      resources:
+        limits:
+          memory: 96M
 
   # --- SPACE GUARD ---
   rf-receiver:

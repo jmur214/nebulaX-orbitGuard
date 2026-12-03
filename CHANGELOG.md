@@ -2,6 +2,36 @@
 
 Notable changes to NebulaX/OrbitGuard, newest first. For current state, see [docs/STATUS.md](docs/STATUS.md); for the future, see [docs/ROADMAP.md](docs/ROADMAP.md).
 
+## 2026-12-03 — Real OSINT ingestion (demo + tool)
+
+Feeds real open-source intelligence in, so the project works as a tool, not only
+a scripted demo. Every connector is live-when-reachable, cached-when-not, with a
+pure parser unit-tested against the real response format.
+
+- **Satellites (`space-guard/sat-feed`, new).** Lean feeder: real NORAD TLEs from
+  CelesTrak (`CELESTRAK_GROUP`, default `visual`), propagated to live positions
+  with Skyfield, emitted as positioned `TLE_UPDATE` so the globe is populated
+  without the heavy ML `space-tracker`. Bundled cached real TLE set as fallback —
+  the globe is never empty. In the `scenario` profile.
+- **CVEs (`intel/cve-feeder`, reworked).** Real NVD CVE 2.0 API → `VULN_REPORT`
+  with CVE id / CVSS / severity / description (replaces the random 3-CVE loop).
+  Optional `NVD_API_KEY`.
+- **Threat intel (`intel/ioc-manager`, reworked).** Real abuse.ch Feodo Tracker
+  botnet C2 IPs (no key), or ThreatFox with a free `THREATFOX_API_KEY` → new
+  `IOC_REPORT` events; IP indicators carry `related_ip` for blue cross-reference
+  (replaces the random sync).
+- compose: `sat-feed` + the intel feeds added to `scenario` (now a full real-data
+  showcase, 13 bounded containers, ~3.7 GB ceiling); new `docs/OSINT.md`.
+- Created a per-repo cloud environment allowing the OSINT hosts (celestrak.org,
+  services.nvd.nist.gov, feodotracker.abuse.ch, threatfox-api.abuse.ch) so the
+  live feeds work when the stack runs in the cloud.
+
+Verified: parsers pass against real-format fixtures (sat-feed 7, cve 5, ioc 4);
+the feeds published real data to core via the cached path (Log4Shell/xz CVEs;
+Emotet/Dridex/QakBot C2 IOCs; 30 positioned satellites). Live HTTP wasn't
+exercised in this sandbox (network-restricted); the fallback guarantees it still
+populates, and the hosts are allow-listed for live use.
+
 ## 2026-12-03 — Build step 4: full exercise + flagship demo
 
 The range is a complete cat-and-mouse now, end to end.

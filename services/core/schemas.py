@@ -38,6 +38,7 @@ class EventType(str, Enum):
     WEB_TRAFFIC = "WEB_TRAFFIC"
     CREDENTIAL_CRACKED = "CREDENTIAL_CRACKED"
     VULN_REPORT = "VULN_REPORT"
+    IOC_REPORT = "IOC_REPORT"          # a known-bad indicator from threat intel
     NETWORK_FLOW = "NETWORK_FLOW"
     FORENSIC_CASE = "FORENSIC_CASE"
     # Red Team
