@@ -23,8 +23,9 @@ Notable changes to NebulaX/OrbitGuard, newest first. For current state, see [doc
   cFS build. ~10 MB image. Verified wire-compatible with the real flight software
   and end-to-end against mission control (same attack, same detection).
 - **Lean `scenario` profile (~10 containers):** core stack, dashboard, target +
-  honeypot, real Suricata sensor, red attacker, spacecraft-sim, mission control.
-  No cFS build, no ML tracker. `./scripts/run-scenario.sh` builds + starts it.
+  honeypot, the evidence-correlation detector (blue-sentinel), red attacker,
+  spacecraft-sim, mission control. No cFS build, no ML tracker, no host-
+  networking (Suricata's net-sensor stays in full/blue) — portable to macOS. `./scripts/run-scenario.sh` builds + starts it.
 - **Bounded memory:** every lean-profile container has a memory limit (ceiling
   ~3.9 GB); redis capped at 48 MB. Real cFS and the ML tracker stay in `full`.
 - **Smaller cFS build:** the cFS Dockerfile and CI now shallow-fetch only the

@@ -210,7 +210,7 @@ services:
   blue-sentinel:
     build: ./services/blue-team/detection-engine
     container_name: nebulax-blue-sentinel
-    profiles: ["blue", "full"]
+    profiles: ["blue", "full", "scenario"]
     command: python -u main.py
     environment:
       - CORE_HOST=nebulax-core
@@ -276,7 +276,7 @@ services:
   net-sensor:
     build: ./services/blue-team/suricata-sensor
     container_name: nebulax-net-sensor
-    profiles: ["blue", "full", "scenario"]
+    profiles: ["blue", "full"]
     network_mode: host
     cap_add:
       - NET_ADMIN

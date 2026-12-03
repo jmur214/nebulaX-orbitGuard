@@ -11,7 +11,7 @@ much disk, memory, and build time they ask for.
 | Mode | Command | Containers | What you get | Cost |
 |---|---|---|---|---|
 | **Hybrid (recommended for a laptop)** | `./dev.sh` | backend in Docker, dashboard on host | Everything, with the heavy dashboard running natively (no 2 GB container) and hot reload | Lowest memory |
-| **Scenario (lean, all-Docker)** | `./scripts/run-scenario.sh` | ~10 | The full red → blue → space story end-to-end, with the **spacecraft simulator** (no cFS build) | ~2.5–3 GB disk, ~4 GB RAM |
+| **Scenario (lean, all-Docker)** | `./scripts/run-scenario.sh` | ~10 | The full red → blue → space story end-to-end, with the **spacecraft simulator** (no cFS build). Blue detects from logs — no host-networking. | ~2.5–3 GB disk, ~4 GB RAM |
 | **Full (beefy machine)** | `docker compose --profile full up` | ~20 | Everything in Docker, including **real NASA cFS** flight software and the ML satellite tracker | ~6–7 GB disk, ~8 GB RAM |
 
 Open <http://localhost:3000> → `/red`, `/blue`, `/space`, `/fusion`.
@@ -32,6 +32,12 @@ runs against either:
 
 They share the `nebulax-spacecraft` network alias, so nothing else changes.
 Use one or the other, not both at once.
+
+> **Why no Suricata in the lean profile?** The network IDS sniffs the Docker
+> bridge via Linux host networking, which is fragile on Docker Desktop for Mac.
+> The lean `scenario` uses the evidence-correlation detector (blue-sentinel)
+> instead — pure HTTP, identical everywhere. Suricata's `net-sensor` is in the
+> `full` and `blue` profiles.
 
 ## Disk is tight?
 

@@ -2,14 +2,14 @@
 # Run the flagship cyber->space scenario on a laptop, lean on disk and memory.
 #
 # What it starts (~10 containers): core stack (postgres, redis, core-api),
-# dashboard, the vulnerable target + honeypot, the real Suricata network sensor,
+# dashboard, the vulnerable target + honeypot, the evidence-correlation detector,
 # the red attacker, the Astra-1 spacecraft SIMULATOR (not cFS — no multi-hundred-MB
 # flight-software build), and mission control. The whole red-vs-blue-vs-space
 # story runs; only the flight-software authenticity is simulated. For the real
 # NASA cFS flight computer, use `docker compose --profile full up` instead.
 #
-# Disk: ~2.5-3 GB of images (shared python base + dashboard + suricata).
-# Memory: ceiling ~3.9 GB — give Docker Desktop at least 4 GB (Settings ->
+# Disk: ~2.5-3 GB of images (shared python base + dashboard).
+# Memory: ceiling ~3.5 GB — give Docker Desktop at least 4 GB (Settings ->
 # Resources), 6 GB comfortable.
 set -euo pipefail
 cd "$(dirname "$0")/.."
