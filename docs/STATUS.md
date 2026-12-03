@@ -2,13 +2,15 @@
 
 > [← docs index](README.md)
 >
-> **Last updated:** 2026-06-12
+> **Last updated:** 2026-12-03
 
 This is the first doc to read when you (or anyone) opens the project cold. Keep it short and current. When something material changes, edit this file and append to [../CHANGELOG.md](../CHANGELOG.md).
 
 ## Where we are
 
-NebulaX is a working prototype. The full stack runs on one machine via `./dev.sh` or `docker compose up`. The OrbitGuard space domain (the centerpiece) is functional end-to-end: live NORAD TLEs → SGP4 propagation → ML country attribution → six-module War Detector → 3D Cesium globe with click-to-orbit polylines.
+NebulaX is a complete four-role cyber range. An adaptive adversary attacks the Astra Dynamics ground network and can reach the satellite's command link; blue detects from evidence only and contains the attacker for real; Space Ops runs Astra-1 on real NASA cFS flight software (or a faithful simulator) and catches unauthorized commands from telemetry alone; a director grades everyone with a cross-domain timeline, an after-action report, and one fused DEFCON. See the whole thing in one command, no Docker: `./scripts/demo-local.sh`. Run modes and laptop/disk guidance: [RUNNING.md](RUNNING.md).
+
+The OrbitGuard space domain (live NORAD TLEs → SGP4 → ML attribution → six-module War Detector → 3D Cesium globe) remains the visual centerpiece. The project has CI (8 jobs: lint, core tests, migrations on real Postgres, service unit tests, a cFS build+boot integration, a no-Docker end-to-end demo smoke, compose validation, dashboard build) and ~126 tests.
 
 Recent overhaul (2026-05-15/16) reduced the resource footprint and fixed the long-standing 3D-globe ghosting issue. The dashboard now polls every 5 s (was 2 s), satellites replace rather than merge, orbit fetch failures surface in the UI instead of silently breaking, and the dashboard image is multi-stage. All 24 Python services share a `nebulax-python-base` image to dedupe disk and rebuilds. Postgres now auto-prunes events older than 7 days (configurable, `EVENT_RETENTION_DAYS=0` disables).
 
