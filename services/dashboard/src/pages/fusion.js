@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import dynamic from 'next/dynamic';
 import WarHeader from '../components/WarHeader';
+import Scoreboard from '../components/Scoreboard';
 import EventLog from '../components/EventLog';
 import AttackChart from '../components/AttackChart';
 import NetworkTrafficChart from '../components/NetworkTrafficChart';
@@ -85,6 +86,7 @@ export default function FusionCenter() {
 
                 {/* COL 1: VISUALIZATIONS (4 cols) */}
                 <div className="lg:col-span-4 space-y-6">
+                    <Scoreboard role="director" />
 
                     {/* SATELLITE MAP */}
                     <div className="h-[350px] border border-cyan-900/30 shadow-lg relative">

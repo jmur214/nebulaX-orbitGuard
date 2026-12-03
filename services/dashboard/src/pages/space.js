@@ -3,6 +3,7 @@ import axios from 'axios';
 import dynamic from 'next/dynamic';
 import { format } from 'date-fns';
 import WarHeader from '../components/WarHeader';
+import Scoreboard from '../components/Scoreboard';
 import EventLog from '../components/EventLog';
 
 const SatelliteGlobe = dynamic(() => import('../components/SatelliteGlobe'), {
@@ -140,6 +141,7 @@ export default function SpaceCommand() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 {/* LEFT COL: MAP & TELEMETRY */}
                 <div className="lg:col-span-6 space-y-6">
+                    <Scoreboard role="space" />
                     <div className="shadow-[0_0_20px_rgba(16,185,129,0.2)] border border-emerald-900/30 relative h-[600px] bg-slate-900 overflow-hidden rounded-lg">
                         <SatelliteGlobe
                             satellites={filteredSatellites}

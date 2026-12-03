@@ -33,12 +33,14 @@ Recent overhaul (2026-05-15/16) reduced the resource footprint and fixed the lon
 | Vision agreed | ✅ 2026-12-02 | [VISION.md](VISION.md): adaptive red vs. evidence-driven blue, cFS satellite (build+boot verified in a Linux container), RTL-SDR, cloud-hosted lab |
 | Build step 1 — realism foundation | ✅ Done 2026-12-02 | Evidence vs. ground-truth streams enforced by core; red reports to ground truth; blue sentinel correlates evidence only; real Suricata sensor with pcap-replay CI; truthful honeypot; 9 random generators retired to `legacy` |
 | Build step 2 — cFS satellite + mission control | ✅ Done 2026-12-02 | Astra-1 runs real NASA cFS; mission control commands it over CCSDS, decodes telemetry, flies a real orbit with contact windows, and catches unauthorized commands from telemetry. CI boots the real flight software. |
-| Build step 3 — role dashboards + scoring | ⏳ Next | Per-role views and scoreboards (VISION.md) |
+| Build step 3 — role dashboards + scoring | ✅ Done 2026-12-03 | Four-role `/scores` (red/blue/space/director); per-role dashboard scoreboards; single fused DEFCON. Old `/game/state` removed. |
+| Laptop/disk fit | ✅ Done 2026-12-03 | Lightweight spacecraft simulator (no cFS build); lean `scenario` profile (~10 containers, bounded memory); `docs/RUNNING.md`. |
 
 ## Recent changes
 
 See [../CHANGELOG.md](../CHANGELOG.md) for the full log. Last ~5 entries:
 
+- **2026-12-03** — Build step 3 + laptop fit: four-role scoreboards (`/scores`, replacing `/game/state`) with per-role dashboard panels and one fused DEFCON; a lightweight CCSDS spacecraft simulator so the full cyber→space scenario runs without building cFS; lean `scenario` compose profile (~10 bounded containers); `docs/RUNNING.md` with three run modes and disk/memory guidance.
 - **2026-12-02** — Build step 2: Astra-1 flight computer on real NASA cFS (pinned, containerized); Astra-1 Mission Control (CCSDS commanding, telemetry decode, real orbit + contact windows, unauthorized-command detection from the command counter); red command-link attack (T0855); CI `spacecraft` job boots the real flight software. The cyber→space link is live.
 - **2026-12-02** — Build step 1: evidence vs. ground-truth streams; red reports to ground truth; blue detects from evidence; real Suricata network sensor; truthful honeypot; random generators retired.
 - **2026-06-12** — Overhaul Phase 1: GitHub Actions CI (lint, tests, real-Postgres migration check, compose validation, dashboard build); 34-test pytest suite for core-api; Alembic migrations replace startup `create_all`; every `requirements.txt` fully pinned; ruff correctness lint clean; fixed NaN-orbit bug for malformed TLEs.

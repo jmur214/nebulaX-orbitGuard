@@ -368,7 +368,7 @@ GET http://localhost:8000/events/recent?event_type=FORENSIC_CASE
 
 **Phase 4 — DEFCON Assessment**
 ```bash
-GET http://localhost:8000/game/state
+GET http://localhost:8000/scores
 # Track red score progression and DEFCON level
 # Objective: Keep DEFCON above 3 by detecting exploits before they score
 ```
@@ -445,7 +445,7 @@ Each module returns a binary alert and a severity weight. The BehavioralClassifi
 - **DEFCON level:** 5–1 (thresholded from escalation score)
 - **Alerts list:** Active alert names for dashboard display
 
-The space DEFCON feeds into the combined game state DEFCON alongside the cyber red/blue score.
+Unauthorized-command and other space signals feed the single fused DEFCON in the director scoreboard (`/scores`), alongside intrusion and detection-coverage signals.
 
 ### ML Country Attribution
 

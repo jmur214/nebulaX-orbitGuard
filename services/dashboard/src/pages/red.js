@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import WarHeader from '../components/WarHeader';
+import Scoreboard from '../components/Scoreboard';
 import EventLog from '../components/EventLog';
 import AttackChart from '../components/AttackChart';
 
@@ -30,6 +31,7 @@ export default function RedTeam() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 {/* LEFT COL: ATTACK METRICS */}
                 <div className="lg:col-span-4 space-y-6">
+                    <Scoreboard role="red" />
                     <div className="bg-red-950/20 border border-red-900/50 p-6 rounded-sm">
                         <h2 className="text-xl font-bold text-red-500 mb-4 border-b border-red-900 pb-2">CAMPAIGN STATUS</h2>
                         <div className="space-y-4">

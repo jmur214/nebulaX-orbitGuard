@@ -212,56 +212,39 @@ async def get_recent_truth(
     result = await db.execute(query)
     return result.scalars().all()
 
-# --- GAME STATE LOGIC ---
-async def calculate_game_state(db: AsyncSession):
-    """
-    Calculates the current 'Wargame' score based on event history.
-    Reads BOTH channels: red's points come from ground truth (what it
-    actually achieved), blue's from evidence. Superseded by per-role
-    scoreboards in VISION.md build step 4.
-    """
-    # 1. Fetch recent events only (prevents timeout on large tables)
-    result = await db.execute(
-        select(EventModel)
-        .order_by(desc(EventModel.timestamp))
-        .limit(1000)
-    )
-    events = result.scalars().all()
+# --- FOUR-ROLE SCOREBOARDS ---
+from scoring import scoreboards  # noqa: E402
 
-    red_score = 0
-    blue_score = 0
-    
-    # Scoring Rules
-    for e in events:
-        # RED POINTS
-        if e.event_type == "EXPLOIT_SUCCESS": red_score += 50
-        elif e.event_type == "CREDENTIAL_CRACKED": red_score += 30
-        elif e.event_type == "VULN_REPORT": red_score += 10
-        
-        # BLUE POINTS
-        if e.event_type == "THREAT_DETECTED": blue_score += 20
-        elif e.event_type == "AUTH_FAILURE": blue_score += 5
-        elif e.event_type == "COMMAND_EXECUTED": blue_score += 2 # Activity bonus
+# How far back a scoreboard looks (recent exercise activity).
+SCORE_WINDOW = 2000
 
-    # DEFCON Logic (Simple heuristic)
-    # Starts at 5. Goes down as Red Score increases.
-    defcon = 5
-    if red_score > 100: defcon = 4
-    if red_score > 300: defcon = 3
-    if red_score > 500: defcon = 2
-    if red_score > 1000: defcon = 1
 
+def _row_to_dict(e: EventModel) -> dict:
     return {
-        "defcon": defcon,
-        "red_score": red_score,
-        "blue_score": blue_score,
-        "status": "ACTIVE_CONFLICT" if red_score > 0 else "PEACE"
+        "timestamp": e.timestamp,
+        "origin_module": e.origin_module,
+        "event_type": e.event_type,
+        "severity": e.severity,
+        "context": e.context,
+        "payload": e.payload,
+        "channel": e.channel,
     }
 
-@app.get("/game/state")
-async def get_game_state(db: AsyncSession = Depends(get_db)):
-    state = await calculate_game_state(db)
-    return state
+
+@app.get("/scores")
+async def get_scores(db: AsyncSession = Depends(get_db)):
+    """Red / Blue / Space Ops / Director scoreboards (docs/VISION.md).
+
+    Computed over both channels — red from ground truth, defenders from
+    evidence. The single fused DEFCON lives in the director scoreboard.
+    """
+    result = await db.execute(
+        select(EventModel).order_by(desc(EventModel.timestamp)).limit(SCORE_WINDOW)
+    )
+    rows = [_row_to_dict(e) for e in result.scalars().all()]
+    truth = [r for r in rows if r["channel"] == GROUND_TRUTH]
+    evidence = [r for r in rows if r["channel"] == EVIDENCE]
+    return scoreboards(truth, evidence)
 
 @app.get("/events/recent")
 async def get_recent_events(

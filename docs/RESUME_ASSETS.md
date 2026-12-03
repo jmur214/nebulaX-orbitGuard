@@ -30,7 +30,7 @@ This document contains technically precise achievement statements and skills ext
 
 - Designed a schema-enforced universal event model covering `event_meta` (UUID, timestamp, origin module, type, severity), `context` (IP, asset ID, MITRE ATT&CK technique, compliance tag), and a flexible `payload` object. This schema is shared across Python (FastAPI/Pydantic) and JavaScript (Next.js) services with consistent field naming.
 
-- Built a live game state engine as a FastAPI endpoint that computes red/blue team scores and DEFCON escalation level by aggregating typed events from the PostgreSQL event ledger. Scores are calculated through a SQL aggregation query at request time — no separate state store required.
+- Built a four-role scoring engine (`/scores`) that grades Red, Blue, Space Ops and a Director from a two-channel event ledger — red from private ground truth, defenders from observed evidence — computing detection coverage, mean-time-to-detect, command authenticity and a single fused DEFCON at request time, no separate state store.
 
 - Implemented a fully async Python backend using FastAPI, asyncio, and asyncpg throughout the Core API and all Python microservices, supporting concurrent event ingestion from 26+ simultaneous producers without blocking.
 

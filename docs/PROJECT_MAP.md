@@ -31,7 +31,7 @@ nebulaX-orbitGuard/
 ## services/
 
 ### services/core/
-**Purpose:** FastAPI event bus, game state, on-demand orbit computation. The single chokepoint every service writes to.
+**Purpose:** FastAPI event bus, four-role scoring (`/scores`), on-demand orbit computation. The single chokepoint every service writes to.
 **Key files:**
 - `main.py` — endpoints (`/events/ingest`, `/events/recent`, `/game/state`, `/satellite/orbit`); CORS; event retention background task
 - `schemas.py` — `UniversalEvent` Pydantic model, `EventType` enum, `EventSeverity` enum

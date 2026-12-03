@@ -2,6 +2,46 @@
 
 Notable changes to NebulaX/OrbitGuard, newest first. For current state, see [docs/STATUS.md](docs/STATUS.md); for the future, see [docs/ROADMAP.md](docs/ROADMAP.md).
 
+## 2026-12-03 — Build step 3 (role scoreboards) + laptop/disk fit
+
+### Four-role scoring
+- **`GET /scores`** replaces `/game/state`. Four scoreboards computed over both
+  channels (red from ground truth, defenders from evidence): Red (objectives,
+  techniques, assets), Blue (detection coverage, mean-time-to-detect, false
+  positives), Space Ops (downlink, command authenticity, unauthorized commands,
+  orbit), Director (mission impact + the single fused DEFCON). `scoring.py` is
+  pure and unit-tested; the old red-vs-blue DEFCON and `GameState` schema are gone.
+- **Dashboard:** a per-role `Scoreboard` panel on each page (red/blue/space →
+  their role, fusion → director); `WarHeader` now shows the one fused DEFCON and a
+  blue-detection-coverage bar instead of the tug-of-war. This also closes out the
+  long-standing "two different DEFCONs" confusion.
+
+### Runs on a laptop without melting it
+- **Spacecraft simulator (`spacecraft-sim`).** A tiny Python service that speaks
+  the exact CCSDS protocol of the cFS flight software, so the whole cyber→space
+  scenario — commanding, telemetry, unauthorized-command detection — runs with no
+  cFS build. ~10 MB image. Verified wire-compatible with the real flight software
+  and end-to-end against mission control (same attack, same detection).
+- **Lean `scenario` profile (~10 containers):** core stack, dashboard, target +
+  honeypot, real Suricata sensor, red attacker, spacecraft-sim, mission control.
+  No cFS build, no ML tracker. `./scripts/run-scenario.sh` builds + starts it.
+- **Bounded memory:** every lean-profile container has a memory limit (ceiling
+  ~3.9 GB); redis capped at 48 MB. Real cFS and the ML tracker stay in `full`.
+- **Smaller cFS build:** the cFS Dockerfile and CI now shallow-fetch only the
+  pinned commit instead of a full clone (much less transient disk).
+- **`docs/RUNNING.md`:** three run modes (hybrid `./dev.sh`, lean `scenario`,
+  `full`) with disk/memory/build-time costs and cleanup commands.
+
+### CI
+- `spacecraft` job also runs the simulator tests (fast, no cFS) and builds cFS
+  via the shallow fetch.
+
+Verified locally: ruff clean; core 41, blue 30, mission-control 18, spacecraft-sim
+3 tests; dashboard builds; compose valid; scenario profile resolves to 10 bounded
+services. Not yet verified on a real Docker daemon (none in the dev container):
+the image builds and the full/scenario stacks coming up — first-run checks on your
+Mac.
+
 ## 2026-12-02 — Build step 2: cFS satellite + mission control
 
 The cyber->space link is live, proven against real flight software.

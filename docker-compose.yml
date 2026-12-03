@@ -5,7 +5,7 @@ services:
   postgres:
     image: postgres:15-alpine
     container_name: nebulax-db
-    profiles: ["minimal", "core", "full", "red", "blue", "space", "target", "intel", "grc"]
+    profiles: ["minimal", "core", "full", "scenario", "red", "blue", "space", "target", "intel", "grc"]
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-admin}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nebulax_secret}
@@ -21,21 +21,30 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 256M
 
   redis:
     image: redis:7-alpine
     container_name: nebulax-bus
-    profiles: ["minimal", "core", "full", "red", "blue", "space", "target", "intel", "grc"]
+    profiles: ["minimal", "core", "full", "scenario", "red", "blue", "space", "target", "intel", "grc"]
     ports:
       - "6379:6379"
     networks:
       - nebulax-net
+    command: ["redis-server", "--save", "", "--maxmemory", "48mb", "--maxmemory-policy", "allkeys-lru"]
+    deploy:
+      resources:
+        limits:
+          memory: 64M
 
   # --- NEBULAX CORE ---
   core-api:
     build: ./services/core
     container_name: nebulax-core
-    profiles: ["minimal", "core", "full", "red", "blue", "space", "target", "intel", "grc"]
+    profiles: ["minimal", "core", "full", "scenario", "red", "blue", "space", "target", "intel", "grc"]
     command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
     ports:
       - "8000:8000"
@@ -56,12 +65,16 @@ services:
       - nebulax-net
     volumes:
       - ./services/core:/app
+    deploy:
+      resources:
+        limits:
+          memory: 384M
 
   # --- VISUALIZATION ---
   dashboard:
     build: ./services/dashboard
     container_name: nebulax-dashboard-v2
-    profiles: ["minimal", "core", "full"]
+    profiles: ["minimal", "core", "full", "scenario"]
     command: npm run dev
     ports:
       - "3000:3000"
@@ -111,27 +124,48 @@ services:
     volumes:
       - ./services/space-guard/ground-sim:/app
 
-  # Astra-1 flight computer — NASA cFS (real flight software). Commands on
-  # UDP 1234, telemetry out on UDP 2234. Needs a raised POSIX mqueue depth.
+  # Astra-1 flight computer — real NASA cFS flight software (`full` profile).
+  # Authentic but heavier: the image builds cFS from source. Commands on UDP
+  # 1234, telemetry on UDP 2234. Needs a raised POSIX mqueue depth.
   spacecraft:
     build: ./services/space-guard/spacecraft-cfs
     container_name: nebulax-spacecraft
-    profiles: ["space", "full"]
+    profiles: ["full"]
     sysctls:
       fs.mqueue.msg_max: "256"
     networks:
-      - nebulax-net
+      nebulax-net:
+        aliases: [nebulax-spacecraft]   # mission control / red address this
     deploy:
       resources:
         limits:
           memory: 256M
 
+  # Astra-1 spacecraft SIMULATOR — lightweight stand-in for cFS (`scenario`,
+  # `space`). Same CCSDS protocol, tiny image, no build step: the whole
+  # command/telemetry/attack-detection scenario runs without building cFS.
+  # Shares the nebulax-spacecraft alias, so nothing else changes. Use this OR
+  # the real `spacecraft` (full), not both at once.
+  spacecraft-sim:
+    build: ./services/space-guard/spacecraft-sim
+    container_name: nebulax-spacecraft-sim
+    profiles: ["scenario", "space"]
+    networks:
+      nebulax-net:
+        aliases: [nebulax-spacecraft]
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+
   # Astra-1 Mission Control: commands the spacecraft, decodes telemetry,
   # reconciles executed vs. authorized commands, computes real contact windows.
+  # No hard depends_on the spacecraft — it retries the downlink on startup, so
+  # it works with either the real cFS or the simulator.
   mission-control:
     build: ./services/space-guard/mission-control
     container_name: nebulax-mission-control
-    profiles: ["space", "full"]
+    profiles: ["space", "full", "scenario"]
     ports:
       - "8001:8000"        # operator API
     environment:
@@ -142,7 +176,6 @@ services:
       - nebulax-net
     depends_on:
       - core-api
-      - spacecraft
     volumes:
       - ./services/space-guard/mission-control:/app
     deploy:
@@ -154,7 +187,7 @@ services:
   target-web:
     build: ./services/target/public-web
     container_name: nebulax-target-web
-    profiles: ["target", "red", "full"]
+    profiles: ["target", "red", "full", "scenario"]
     command: python app.py
     ports:
       - "8080:5000"
@@ -168,6 +201,10 @@ services:
       - core-api
     volumes:
       - ./services/target/public-web:/app
+    deploy:
+      resources:
+        limits:
+          memory: 128M
 
   # --- BLUE TEAM (DEFENSE) ---
   blue-sentinel:
@@ -193,7 +230,7 @@ services:
   honeypot:
     build: ./services/blue-team/honeypot-ssh
     container_name: nebulax-honeypot
-    profiles: ["blue", "red", "full"]
+    profiles: ["blue", "red", "full", "scenario"]
     command: python -u main.py
     ports:
       - "2222:2222"
@@ -207,6 +244,10 @@ services:
       - core-api
     volumes:
       - ./services/blue-team/honeypot-ssh:/app
+    deploy:
+      resources:
+        limits:
+          memory: 128M
 
   net-watchdog:
     build: ./services/blue-team/net-watchdog
@@ -235,7 +276,7 @@ services:
   net-sensor:
     build: ./services/blue-team/suricata-sensor
     container_name: nebulax-net-sensor
-    profiles: ["blue", "full"]
+    profiles: ["blue", "full", "scenario"]
     network_mode: host
     cap_add:
       - NET_ADMIN
@@ -274,7 +315,7 @@ services:
   red-attacker:
     build: ./services/red-team/attack-engine
     container_name: nebulax-red-attacker
-    profiles: ["red", "full"]
+    profiles: ["red", "full", "scenario"]
     command: python -u main.py
     environment:
       - CORE_HOST=nebulax-core
@@ -285,7 +326,6 @@ services:
     networks:
       - nebulax-net
     depends_on:
-      - ground-station
       - core-api
       - honeypot
       - target-web

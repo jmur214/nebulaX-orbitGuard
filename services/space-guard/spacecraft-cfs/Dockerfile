@@ -20,9 +20,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /src
-RUN git clone https://github.com/nasa/cFS.git . \
-    && git checkout "$CFS_COMMIT" \
-    && git submodule update --init --recursive
+# Shallow-fetch only the pinned commit and shallow submodules — far less
+# transient disk than a full clone with history (matters on small disks).
+RUN git init -q . \
+    && git remote add origin https://github.com/nasa/cFS.git \
+    && git fetch -q --depth 1 origin "$CFS_COMMIT" \
+    && git checkout -q FETCH_HEAD \
+    && git submodule update --init --recursive --depth 1
 
 # native_std: the traditional Linux development build (the configuration
 # verified for this project). Builds CFE + the lab apps — CI_LAB command ingest

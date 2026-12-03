@@ -72,6 +72,7 @@ Set in `.env` at repo root.
 |---|---|---|
 | `DATABASE_URL` | `postgresql+asyncpg://admin:nebulax_secret@nebulax-db:5432/nebulax_core` | Postgres connection |
 | `REDIS_URL` | `redis://nebulax-bus:6379/0` | Redis pub/sub + orbit cache |
+| `CMD_PORT`/`TLM_PORT`/`TLM_INTERVAL` | 1234 / 2234 / 1.0 | Spacecraft-sim ports and telemetry cadence. |
 | `SPACECRAFT_HOST` | — | Hostname of the Astra-1 cFS command interface for mission control and the red command-link attack (`nebulax-spacecraft` in compose). Unset = no spacecraft. |
 | `ASTRA1_TLE_LINE1` / `ASTRA1_TLE_LINE2` | shipped LEO TLE | Override Astra-1's orbit (e.g. a Landsat 9 TLE from CelesTrak). |
 | `GROUND_STATION_LAT`/`LON`/`NAME` | Madrid 40.43,-3.70 | Astra-1's downlink ground station for contact windows. Use a polar site (e.g. Svalbard) with a polar TLE. |

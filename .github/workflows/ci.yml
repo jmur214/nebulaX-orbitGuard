@@ -128,14 +128,19 @@ jobs:
       # Mission-control unit tests (command encode, telemetry decode on real
       # captured packets, unplanned-command detector, orbit).
       - run: python -m pytest -q services/space-guard/mission-control/tests -k "not integration"
+      # Lightweight spacecraft simulator: wire-format compatibility with the
+      # flight software + the full attack-detection loop (runs without cFS).
+      - run: python -m pytest -q services/space-guard/spacecraft-sim/tests
 
-      - name: Build NASA cFS (pinned)
+      - name: Build NASA cFS (pinned, shallow)
         run: |
           sudo apt-get update && sudo apt-get install -y build-essential cmake git
-          git clone https://github.com/nasa/cFS.git /tmp/cfs
-          cd /tmp/cfs
-          git checkout "$CFS_COMMIT"
-          git submodule update --init --recursive
+          mkdir /tmp/cfs && cd /tmp/cfs
+          git init -q .
+          git remote add origin https://github.com/nasa/cFS.git
+          git fetch -q --depth 1 origin "$CFS_COMMIT"
+          git checkout -q FETCH_HEAD
+          git submodule update --init --recursive --depth 1
           make native_std.prep
           make -j"$(nproc)" native_std.install
       - name: Raise POSIX mqueue depth (cFS needs > default 10)

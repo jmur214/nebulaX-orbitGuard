@@ -14,6 +14,8 @@ docker compose --profile full up        # all ~27 containers
 
 → Then open <http://localhost:3000/space>
 
+**On a laptop / tight on disk?** See [docs/RUNNING.md](docs/RUNNING.md) — the `./dev.sh` hybrid and the lean `scenario` profile (spacecraft simulator, ~10 containers) run the whole story without building NASA cFS.
+
 For a full setup walkthrough see [docs/QUICKSTART.md](docs/QUICKSTART.md). For the daily dev recipes (profiles, env vars, troubleshooting), see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## Documentation

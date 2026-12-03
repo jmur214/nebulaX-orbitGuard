@@ -1,34 +1,31 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 
+// Shared header. The DEFCON here is the single fused threat condition from the
+// director scoreboard (/scores) — the one accurate, system-wide level. The bar
+// shows blue's detection coverage of red's activity.
 export default function WarHeader({ title, subtitle }) {
-    const [gameState, setGameState] = useState({
-        defcon: 5,
-        red_score: 0,
-        blue_score: 0,
-        status: "LOADING..."
-    });
+    const [director, setDirector] = useState({ defcon: 5, status: "LOADING", detection_coverage_pct: 0 });
 
     useEffect(() => {
-        const fetchState = async () => {
+        const fetchScores = async () => {
             try {
-                // Same-origin via Next.js rewrite (see next.config.js rewrites()).
-                // Avoids CORS / cross-port-forwarding issues in Codespaces.
-                const response = await axios.get(`/api/proxy/game/state`);
-                setGameState(response.data);
-            } catch (error) {
-                console.error("Game State Error:", error);
+                const res = await axios.get(`/api/proxy/scores`);
+                setDirector(res.data.director);
+            } catch (e) {
+                console.error("Scores error:", e);
             }
         };
-
-        fetchState();
-        const interval = setInterval(fetchState, 5000);
-        return () => clearInterval(interval);
+        fetchScores();
+        const id = setInterval(fetchScores, 5000);
+        return () => clearInterval(id);
     }, []);
 
-    // Calculate percentage for the tug-of-war bar
-    const totalScore = gameState.red_score + gameState.blue_score;
-    const redPercent = totalScore === 0 ? 50 : (gameState.red_score / totalScore) * 100;
+    const defconColor = {
+        1: 'text-red-600 animate-pulse', 2: 'text-red-500',
+        3: 'text-amber-500', 4: 'text-green-500', 5: 'text-blue-500',
+    }[director.defcon] || 'text-blue-500';
+    const coverage = Math.round(director.detection_coverage_pct || 0);
 
     return (
         <header className="mb-8 border-b border-slate-800 pb-4">
@@ -41,39 +38,28 @@ export default function WarHeader({ title, subtitle }) {
                         {title} // {subtitle}
                     </p>
                 </div>
-
                 <div className="text-right">
-                    <div className={`text-2xl font-black tracking-widest ${gameState.defcon === 1 ? 'text-red-600 animate-pulse' :
-                            gameState.defcon === 2 ? 'text-red-500' :
-                                gameState.defcon === 3 ? 'text-amber-500' :
-                                    gameState.defcon === 4 ? 'text-green-500' : 'text-blue-500'
-                        }`}>
-                        DEFCON {gameState.defcon}
+                    <div className={`text-2xl font-black tracking-widest ${defconColor}`}>
+                        DEFCON {director.defcon}
                     </div>
-                    <div className="text-[10px] text-slate-600 uppercase">Current Threat Level</div>
+                    <div className="text-[10px] text-slate-600 uppercase">
+                        Fused Threat Level · {director.status}
+                    </div>
                 </div>
             </div>
 
-            {/* TUG OF WAR BAR */}
-            <div className="w-full h-4 bg-slate-900 rounded-full overflow-hidden flex border border-slate-700 relative">
-                {/* Red Bar */}
-                <div
-                    className="h-full bg-red-900/80 transition-all duration-1000 flex items-center justify-start pl-2 text-[10px] text-red-300 font-bold"
-                    style={{ width: `${redPercent}%` }}
-                >
-                    RED: {gameState.red_score}
+            {/* Blue detection coverage of red's activity */}
+            <div className="w-full">
+                <div className="flex justify-between text-[10px] text-slate-500 uppercase mb-1">
+                    <span>Blue detection coverage</span>
+                    <span className="text-slate-300 font-bold">{coverage}%</span>
                 </div>
-
-                {/* Blue Bar */}
-                <div
-                    className="h-full bg-blue-900/80 transition-all duration-1000 flex items-center justify-end pr-2 text-[10px] text-blue-300 font-bold"
-                    style={{ width: `${100 - redPercent}%` }}
-                >
-                    BLUE: {gameState.blue_score}
+                <div className="w-full h-3 bg-slate-900 rounded-full overflow-hidden border border-slate-700">
+                    <div
+                        className={`h-full transition-all duration-1000 ${coverage >= 80 ? 'bg-emerald-600' : coverage >= 40 ? 'bg-amber-500' : 'bg-red-600'}`}
+                        style={{ width: `${coverage}%` }}
+                    />
                 </div>
-
-                {/* Center Marker */}
-                <div className="absolute left-1/2 top-0 bottom-0 w-0.5 bg-white/20 -translate-x-1/2"></div>
             </div>
         </header>
     );

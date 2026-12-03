@@ -22,7 +22,7 @@ The central hub of the platform. All services communicate exclusively through th
 **Responsibilities:**
 - Event ingestion and persistence (`POST /events/ingest`)
 - Event querying (`GET /events/recent`)
-- Game state calculation (`GET /game/state`)
+- Four-role scoreboards (`GET /scores`) — red/blue/space/director (VISION.md)
 - On-demand orbit computation (`GET /satellite/orbit`)
 
 **Dependencies:** `postgres`, `redis`
@@ -97,6 +97,20 @@ Runs the cFS demo build: CFE core plus the lab apps. Commands arrive on UDP
 `fs.mqueue.msg_max=256` (set in compose). The command port is unauthenticated —
 a documented cFS-demo property and the weakness the command-link attack targets.
 See `services/space-guard/spacecraft-cfs/README.md`.
+
+### spacecraft-sim (Astra-1 simulator)
+
+**Container:** `nebulax-spacecraft-sim`
+**Profile:** `scenario`, `space`
+**Image:** tiny (Python stdlib only — no build step)
+
+Lightweight stand-in for the cFS flight computer for disk-constrained runs. Binds
+the same UDP ports and speaks the same CCSDS wire format (CI_LAB command counter,
+TO_LAB telemetry enable, housekeeping layout) that mission control and the
+detector rely on, so the command/telemetry/**attack-detection** scenario runs
+identically — only the flight-software internals are simulated. Shares the
+`nebulax-spacecraft` network alias with the real `spacecraft`; use one or the
+other. Tested for wire-format compatibility and the full attack-detection loop.
 
 ### mission-control (Astra-1 Mission Control)
 

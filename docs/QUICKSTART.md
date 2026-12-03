@@ -170,7 +170,7 @@ Starts all 26+ containers. Recommended RAM: 16 GB.
 docker compose ps
 
 # Verify the Core API is accepting events
-curl http://localhost:8000/game/state
+curl http://localhost:8000/scores
 
 # Verify events are flowing
 curl "http://localhost:8000/events/recent?limit=5"
@@ -179,23 +179,23 @@ curl "http://localhost:8000/events/recent?limit=5"
 curl "http://localhost:8000/events/recent?limit=5" | python3 -m json.tool | grep event_type
 ```
 
-Expected output from game state:
+Expected output from the scoreboards (quiet start):
 ```json
 {
-  "red_score": 0,
-  "blue_score": 0,
-  "defcon": 5,
-  "event_count": 0
+  "red": {"objectives_completed": 0, "technique_count": 0},
+  "blue": {"coverage_pct": 0.0, "detections": 0},
+  "space": {"link": "UP", "unauthorized_commands": 0},
+  "director": {"defcon": 5, "status": "NOMINAL"}
 }
 ```
 
-After running for a few minutes with the red profile:
+After the scenario has been running, with an unauthorized spacecraft command:
 ```json
 {
-  "red_score": 140,
-  "blue_score": 35,
-  "defcon": 4,
-  "event_count": 312
+  "red": {"objectives_completed": 3, "technique_count": 3},
+  "blue": {"coverage_pct": 66.7, "mttd_seconds": 12.0},
+  "space": {"unauthorized_commands": 1, "command_authenticity_pct": 80.0},
+  "director": {"defcon": 2, "status": "CRITICAL"}
 }
 ```
 

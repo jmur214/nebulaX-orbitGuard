@@ -10,6 +10,7 @@ This is a **documentation system**, not a doc pile. It's designed so that when y
 | *Where are we right now? What's in flight?* | [STATUS.md](STATUS.md) |
 | *What is this becoming? (north star)* | [VISION.md](VISION.md) |
 | *Where are we going next?* | [ROADMAP.md](ROADMAP.md) |
+| *How do I run it (laptop-friendly)?* | [RUNNING.md](RUNNING.md) |
 | *How do I run it / work on it?* | [QUICKSTART.md](QUICKSTART.md) → [DEVELOPMENT.md](DEVELOPMENT.md) |
 | *What is every folder/file for?* | [PROJECT_MAP.md](PROJECT_MAP.md) |
 

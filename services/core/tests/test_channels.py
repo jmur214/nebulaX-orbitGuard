@@ -57,10 +57,10 @@ async def test_evidence_ingest_reports_channel(client):
     assert resp.json()["channel"] == "evidence"
 
 
-async def test_game_state_counts_red_ground_truth(client):
+async def test_scores_count_red_from_ground_truth(client):
     """Red's score comes from what it actually achieved (ground truth)."""
     await client.post("/truth/ingest", headers=TRUTH_HEADERS,
                       json=make_event(origin_module="red.attack.engine",
                                       event_type="EXPLOIT_SUCCESS"))
-    state = (await client.get("/game/state")).json()
-    assert state["red_score"] == 50
+    scores = (await client.get("/scores")).json()
+    assert scores["red"]["objectives_completed"] == 1
