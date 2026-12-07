@@ -14,24 +14,54 @@ def load(name):
     return json.loads((CACHE / name).read_text())
 
 
-def test_launches():
+def test_launches_list_mode_real_sample():
+    """Cached sample is a real Launch Library `mode=list` response, where
+    provider / pad / location are flat strings."""
     events = sources.parse_launches(load("launches.json"))
-    assert len(events) == 2
-    f9 = events[0]
-    assert f9["event_meta"]["event_type"] == "LAUNCH_UPCOMING"
-    assert f9["payload"]["provider"] == "SpaceX"
-    assert f9["payload"]["country"] == "USA"
-    assert "Starlink" in f9["payload"]["name"]
+    assert len(events) == 8
+    first = events[0]
+    assert first["event_meta"]["event_type"] == "LAUNCH_UPCOMING"
+    assert first["payload"]["provider"] == "SpaceX"
+    assert first["payload"]["pad"] == "Space Launch Complex 40"
+    assert "Cape Canaveral" in first["payload"]["location"]
+    assert first["payload"]["net"] == "2026-12-04T12:55:00Z"
+
+
+def test_launches_normal_mode_nested_objects():
+    body = {"results": [{
+        "name": "Falcon 9 Block 5 | Starlink", "net": "2026-12-05T14:20:00Z",
+        "status": {"abbrev": "Go"},
+        "launch_service_provider": {"name": "SpaceX"},
+        "pad": {"name": "SLC-40", "location": {"name": "Cape Canaveral", "country_code": "USA"}},
+    }]}
+    p = sources.parse_launches(body)[0]["payload"]
+    assert (p["provider"], p["pad"], p["location"], p["country"]) == \
+        ("SpaceX", "SLC-40", "Cape Canaveral", "USA")
+
+
+def test_kp_object_format_real_sample():
+    """NOAA now serves an array of objects; the cached sample is that format."""
+    events = sources.parse_kp(load("kp.json"))
+    assert len(events) == 1
+    w = events[0]["payload"]
+    assert w["kp_index"] == 2.0 and w["geomagnetic_storm"] is False
+    assert w["time"] == "2026-09-03T18:00:00"
+    assert len(w["history"]) == 24 and w["history"][-1]["kp"] == 2.0
 
 
 def test_kp_storm_is_severe():
-    events = sources.parse_kp(load("kp.json"))
-    assert len(events) == 1
+    rows = [["time_tag", "Kp", "f"], ["2026-12-03 06:00:00", "3", "3.0"],
+            ["2026-12-03 09:00:00", "6", "6.0"]]
+    events = sources.parse_kp(rows)
     w = events[0]["payload"]
     assert w["kp_index"] == 6.0
     assert w["geomagnetic_storm"] is True
     assert events[0]["event_meta"]["severity"] == "MEDIUM"      # kp 6 -> MEDIUM band
     assert "degraded" in w["note"]
+
+
+def test_kp_skips_malformed_rows():
+    assert sources.parse_kp([{"time_tag": "x"}, {"time_tag": "t", "Kp": 4.33}])[0]["payload"]["kp_index"] == 4.33
 
 
 def test_kp_quiet():

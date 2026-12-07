@@ -13,13 +13,13 @@ CACHED = Path(__file__).resolve().parents[1] / "cached" / "feodo_sample.json"
 def test_parses_cached_feodo():
     records = json.loads(CACHED.read_text())
     events = feed.parse_feodo(records)
-    assert len(events) == 3
+    assert len(events) == 5          # real Feodo blocklist snapshot
     first = events[0]
     assert first["event_meta"]["event_type"] == "IOC_REPORT"
-    assert first["payload"]["ioc"] == "45.142.212.61"
+    assert first["payload"]["ioc"] == "162.243.103.246"
     assert first["payload"]["ioc_type"] == "ip"
     assert first["payload"]["malware"] == "Emotet"
-    assert first["context"]["related_ip"] == "45.142.212.61"   # IP IOCs carry related_ip
+    assert first["context"]["related_ip"] == "162.243.103.246"   # IP IOCs carry related_ip
     assert first["payload"]["source"] == "abuse.ch Feodo Tracker"
 
 

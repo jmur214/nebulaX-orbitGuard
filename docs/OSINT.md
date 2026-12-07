@@ -11,6 +11,11 @@ makes it reliable:
 > rate limit, DNS, a blocked network), falls back to a bundled real sample so
 > the picture is always populated. The parsers are pure and unit-tested against
 > the real response formats, so live and cached data are handled identically.
+>
+> The bundled samples are **real snapshots** of each source (taken 2026-12-07),
+> not hand-written stand-ins: 155 CelesTrak TLEs, 125 NVD records with their
+> EPSS scores and KEV entries, NOAA Kp history, the Launch Library manifest and
+> the Feodo blocklist. The conjunction sample is still illustrative.
 
 ## Feeds
 

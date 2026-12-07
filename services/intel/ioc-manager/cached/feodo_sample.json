@@ -1,5 +1,62 @@
 [
-  {"ip_address": "45.142.212.61", "port": 443, "status": "online", "hostname": null, "as_number": 59711, "as_name": "HOSTKEY", "country": "NL", "first_seen": "2024-05-01 08:12:04", "last_online": "2024-05-20", "malware": "Emotet"},
-  {"ip_address": "103.75.201.2", "port": 8080, "status": "online", "hostname": null, "as_number": 136787, "as_name": "TEFINCOM", "country": "SG", "first_seen": "2024-05-03 14:02:11", "last_online": "2024-05-20", "malware": "Dridex"},
-  {"ip_address": "185.244.150.137", "port": 443, "status": "online", "hostname": null, "as_number": 60781, "as_name": "LEASEWEB", "country": "DE", "first_seen": "2024-05-10 09:44:55", "last_online": "2024-05-20", "malware": "QakBot"}
+ {
+  "ip_address": "162.243.103.246",
+  "port": 8080,
+  "status": "offline",
+  "hostname": null,
+  "as_number": 14061,
+  "as_name": "DIGITALOCEAN-ASN",
+  "country": "US",
+  "first_seen": "2022-06-04 21:24:53",
+  "last_online": "2026-03-07",
+  "malware": "Emotet"
+ },
+ {
+  "ip_address": "50.16.16.211",
+  "port": 443,
+  "status": "online",
+  "hostname": "ec2-50-16-16-211.compute-1.amazonaws.com",
+  "as_number": 14618,
+  "as_name": "AMAZON-AES",
+  "country": "US",
+  "first_seen": "2025-12-30 13:56:31",
+  "last_online": "2026-03-12",
+  "malware": "QakBot"
+ },
+ {
+  "ip_address": "34.204.119.63",
+  "port": 443,
+  "status": "offline",
+  "hostname": "ec2-34-204-119-63.compute-1.amazonaws.com",
+  "as_number": 14618,
+  "as_name": "AMAZON-AES",
+  "country": "US",
+  "first_seen": "2026-01-13 21:41:15",
+  "last_online": "2026-03-01",
+  "malware": "QakBot"
+ },
+ {
+  "ip_address": "178.62.3.223",
+  "port": 443,
+  "status": "offline",
+  "hostname": "box.nautadb.com",
+  "as_number": 14061,
+  "as_name": "DIGITALOCEAN-ASN - DigitalOcean, LLC",
+  "country": "GB",
+  "first_seen": "2026-02-17 05:41:23",
+  "last_online": "2026-02-18",
+  "malware": "QakBot"
+ },
+ {
+  "ip_address": "27.133.154.218",
+  "port": 443,
+  "status": "offline",
+  "hostname": null,
+  "as_number": 9370,
+  "as_name": "SAKURA-B SAKURA Internet Inc.",
+  "country": "JP",
+  "first_seen": "2026-03-04 14:28:39",
+  "last_online": "2026-03-05",
+  "malware": "QakBot"
+ }
 ]

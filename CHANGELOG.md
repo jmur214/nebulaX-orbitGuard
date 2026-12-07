@@ -2,6 +2,27 @@
 
 Notable changes to NebulaX/OrbitGuard, newest first. For current state, see [docs/STATUS.md](docs/STATUS.md); for the future, see [docs/ROADMAP.md](docs/ROADMAP.md).
 
+## 2026-12-07 — Real cached snapshots + live-format fixes
+
+The bundled fallback data was a handful of hand-written records. It is now real
+snapshots of each source, which also exposed three bugs that only real data hits.
+
+- **Cached samples are real data.** 155 TLEs (CelesTrak `visual`, checksums
+  verified), 125 NVD CVE 2.0 records with their real FIRST EPSS scores, the
+  CISA KEV catalog subset that covers them (catalog 2026.12.04), the NOAA
+  planetary K-index series, the Launch Library 2 manifest, and the Feodo
+  Tracker blocklist. The CVE set includes real space-segment software CVEs
+  (NASA cFS, NASA CryptoLib, NASA AIT-Core, Yamcs, OpenC3 COSMOS, Open MCT).
+- **Fix: NOAA Kp parser.** NOAA now serves an array of objects, which the
+  parser (written for the old array-of-arrays form) raised on. Both forms are
+  handled; the event also carries the last 24 readings as `history`.
+- **Fix: launch parser.** Launch Library `mode=list` (what the feeder requests)
+  returns `pad`/`location`/`lsp_name` as flat strings; the parser assumed
+  nested objects and raised. Both modes are handled.
+- **Fix: satellite identity.** The catalog de-duplicated by name, collapsing
+  155 real objects to 87 (many rocket bodies share a name). It now keys on
+  NORAD id.
+
 ## 2026-12-03 — The OSINT tool (second surface)
 
 Turns the real-OSINT data into a standalone **space + cyber situational-awareness

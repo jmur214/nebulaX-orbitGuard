@@ -65,6 +65,7 @@ def test_bundled_cache_parses_and_propagates():
     objs = tle.parse_3le(text)
     assert len(objs) >= 20, "cached TLE set should be well-populated"
     pos = tle.positions(text, when=T)
-    # most real objects should propagate to a valid position
-    assert len(pos) >= len(objs) - 2
+    assert len(objs) >= 150, "cached set is the real CelesTrak visual group"
+    # nearly all real objects propagate (a few decaying ones can fail far from epoch)
+    assert len(pos) >= 0.95 * len(objs)
     assert all(-90 <= p["geo_lat"] <= 90 for p in pos)

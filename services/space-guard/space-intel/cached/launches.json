@@ -1,8 +1,277 @@
-{"count": 2, "results": [
-  {"name": "Falcon 9 Block 5 | Starlink Group 10-5", "net": "2026-12-05T14:20:00Z",
-   "status": {"abbrev": "Go"}, "launch_service_provider": {"name": "SpaceX"},
-   "pad": {"name": "SLC-40", "location": {"name": "Cape Canaveral SFS, FL, USA", "country_code": "USA"}}},
-  {"name": "Soyuz 2.1b | GLONASS-K2", "net": "2026-12-07T23:00:00Z",
-   "status": {"abbrev": "TBD"}, "launch_service_provider": {"name": "Roscosmos"},
-   "pad": {"name": "Site 43/4", "location": {"name": "Plesetsk Cosmodrome, Russia", "country_code": "RUS"}}}
-]}
+{
+ "count": 470,
+ "results": [
+  {
+   "id": "8bf5f61e-a7e1-41e6-aede-7b87e4beebab",
+   "url": "https://ll.thespacedevs.com/2.2.0/launch/8bf5f61e-a7e1-41e6-aede-7b87e4beebab/",
+   "slug": "falcon-9-block-5-chorus",
+   "name": "Falcon 9 Block 5 | CHORUS",
+   "status": {
+    "id": 3,
+    "name": "Launch Successful",
+    "abbrev": "Success",
+    "description": "The launch vehicle successfully inserted its payload(s) into the target orbit(s)."
+   },
+   "last_updated": "2026-12-04T18:58:58Z",
+   "net": "2026-12-04T12:55:00Z",
+   "net_precision": {
+    "id": 1,
+    "name": "Minute",
+    "abbrev": "MIN",
+    "description": "The T-0 is accurate to the minute."
+   },
+   "window_end": "2026-12-04T13:24:00Z",
+   "window_start": "2026-12-04T12:55:00Z",
+   "lsp_name": "SpaceX",
+   "mission": "CHORUS",
+   "mission_type": "Earth Science",
+   "pad": "Space Launch Complex 40",
+   "location": "Cape Canaveral SFS, FL, USA",
+   "landing": null,
+   "landing_success": null,
+   "launcher": null,
+   "orbit": null,
+   "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_image_20230807133459.jpeg",
+   "infographic": null,
+   "type": "list"
+  },
+  {
+   "id": "5591cfa3-6336-41ab-a37a-7c57aa28ab5f",
+   "url": "https://ll.thespacedevs.com/2.2.0/launch/5591cfa3-6336-41ab-a37a-7c57aa28ab5f/",
+   "slug": "falcon-9-block-5-nrol-132",
+   "name": "Falcon 9 Block 5 | NROL-132",
+   "status": {
+    "id": 1,
+    "name": "Go for Launch",
+    "abbrev": "Go",
+    "description": "Current T-0 confirmed by official or reliable sources."
+   },
+   "last_updated": "2026-12-04T18:40:35Z",
+   "net": "2026-12-05T19:48:00Z",
+   "net_precision": {
+    "id": 1,
+    "name": "Minute",
+    "abbrev": "MIN",
+    "description": "The T-0 is accurate to the minute."
+   },
+   "window_end": "2026-12-05T22:48:00Z",
+   "window_start": "2026-12-05T19:48:00Z",
+   "lsp_name": "SpaceX",
+   "mission": "NROL-132",
+   "mission_type": "Government/Top Secret",
+   "pad": "Space Launch Complex 4E",
+   "location": "Vandenberg SFB, CA, USA",
+   "landing": null,
+   "landing_success": null,
+   "launcher": null,
+   "orbit": null,
+   "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_on_slc_image_20241024165956.jpg",
+   "infographic": null,
+   "type": "list"
+  },
+  {
+   "id": "b0dc988c-ea4a-423f-81b6-6b0fbe7cc17c",
+   "url": "https://ll.thespacedevs.com/2.2.0/launch/b0dc988c-ea4a-423f-81b6-6b0fbe7cc17c/",
+   "slug": "falcon-9-block-5-oneweb-21",
+   "name": "Falcon 9 Block 5 | OneWeb 21",
+   "status": {
+    "id": 1,
+    "name": "Go for Launch",
+    "abbrev": "Go",
+    "description": "Current T-0 confirmed by official or reliable sources."
+   },
+   "last_updated": "2026-12-04T20:17:36Z",
+   "net": "2026-12-07T15:50:00Z",
+   "net_precision": {
+    "id": 1,
+    "name": "Minute",
+    "abbrev": "MIN",
+    "description": "The T-0 is accurate to the minute."
+   },
+   "window_end": "2026-12-07T15:50:00Z",
+   "window_start": "2026-12-07T15:50:00Z",
+   "lsp_name": "SpaceX",
+   "mission": "OneWeb 21",
+   "mission_type": "Communications",
+   "pad": "Space Launch Complex 4E",
+   "location": "Vandenberg SFB, CA, USA",
+   "landing": null,
+   "landing_success": null,
+   "launcher": null,
+   "orbit": null,
+   "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_liftof_image_20241020164113.jpeg",
+   "infographic": null,
+   "type": "list"
+  },
+  {
+   "id": "269aaac7-1875-4fd8-88df-dadfdea16c50",
+   "url": "https://ll.thespacedevs.com/2.2.0/launch/269aaac7-1875-4fd8-88df-dadfdea16c50/",
+   "slug": "long-march-4b-unknown-payload",
+   "name": "Long March 4B | Unknown Payload",
+   "status": {
+    "id": 1,
+    "name": "Go for Launch",
+    "abbrev": "Go",
+    "description": "Current T-0 confirmed by official or reliable sources."
+   },
+   "last_updated": "2026-12-04T13:18:30Z",
+   "net": "2026-12-09T23:25:00Z",
+   "net_precision": {
+    "id": 2,
+    "name": "Hour",
+    "abbrev": "HR",
+    "description": "The T-0 is accurate to the hour."
+   },
+   "window_end": "2026-12-09T23:41:00Z",
+   "window_start": "2026-12-09T23:19:00Z",
+   "lsp_name": "China Aerospace Science and Technology Corporation",
+   "mission": "Unknown Payload",
+   "mission_type": "Unknown",
+   "pad": "Launch Area 94 (SLS-2 / 603)",
+   "location": "Jiuquan Satellite Launch Center, People's Republic of China",
+   "landing": null,
+   "landing_success": null,
+   "launcher": null,
+   "orbit": null,
+   "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/long_march_4b_l_image_20251209044050.jpeg",
+   "infographic": null,
+   "type": "list"
+  },
+  {
+   "id": "5ce59e3a-c343-430f-ae4e-e608ba536754",
+   "url": "https://ll.thespacedevs.com/2.2.0/launch/5ce59e3a-c343-430f-ae4e-e608ba536754/",
+   "slug": "long-march-12-satnet-leo-group-tbd",
+   "name": "Long March 12 | SatNet LEO Group TBD?",
+   "status": {
+    "id": 8,
+    "name": "To Be Confirmed",
+    "abbrev": "TBC",
+    "description": "Awaiting official confirmation - current date is known with some certainty."
+   },
+   "last_updated": "2026-11-20T00:22:19Z",
+   "net": "2026-12-10T07:00:00Z",
+   "net_precision": {
+    "id": 2,
+    "name": "Hour",
+    "abbrev": "HR",
+    "description": "The T-0 is accurate to the hour."
+   },
+   "window_end": "2026-12-10T10:00:00Z",
+   "window_start": "2026-12-10T07:00:00Z",
+   "lsp_name": "China Aerospace Science and Technology Corporation",
+   "mission": "SatNet LEO Group TBD?",
+   "mission_type": "Communications",
+   "pad": "Commercial LC-2",
+   "location": "Wenchang Space Launch Site, People's Republic of China",
+   "landing": null,
+   "landing_success": null,
+   "launcher": null,
+   "orbit": null,
+   "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/cz-12_on_its_la_image_20241128132937.jpg",
+   "infographic": null,
+   "type": "list"
+  },
+  {
+   "id": "8fca9e92-5fe8-405e-8713-a4c9ccff9c95",
+   "url": "https://ll.thespacedevs.com/2.2.0/launch/8fca9e92-5fe8-405e-8713-a4c9ccff9c95/",
+   "slug": "falcon-9-block-5-nrol-53",
+   "name": "Falcon 9 Block 5 | NROL-53",
+   "status": {
+    "id": 1,
+    "name": "Go for Launch",
+    "abbrev": "Go",
+    "description": "Current T-0 confirmed by official or reliable sources."
+   },
+   "last_updated": "2026-12-04T05:36:02Z",
+   "net": "2026-12-10T14:01:00Z",
+   "net_precision": {
+    "id": 1,
+    "name": "Minute",
+    "abbrev": "MIN",
+    "description": "The T-0 is accurate to the minute."
+   },
+   "window_end": "2026-12-10T15:21:00Z",
+   "window_start": "2026-12-10T14:01:00Z",
+   "lsp_name": "SpaceX",
+   "mission": "NROL-53",
+   "mission_type": "Government/Top Secret",
+   "pad": "Space Launch Complex 4E",
+   "location": "Vandenberg SFB, CA, USA",
+   "landing": null,
+   "landing_success": null,
+   "launcher": null,
+   "orbit": null,
+   "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_image_20230807133459.jpeg",
+   "infographic": null,
+   "type": "list"
+  },
+  {
+   "id": "204d06d4-dc38-4551-9f8b-129db30504c5",
+   "url": "https://ll.thespacedevs.com/2.2.0/launch/204d06d4-dc38-4551-9f8b-129db30504c5/",
+   "slug": "falcon-9-block-5-ussf-xxx-th-4",
+   "name": "Falcon 9 Block 5 | USSF-xxx (\"TH-4\")",
+   "status": {
+    "id": 8,
+    "name": "To Be Confirmed",
+    "abbrev": "TBC",
+    "description": "Awaiting official confirmation - current date is known with some certainty."
+   },
+   "last_updated": "2026-12-02T20:04:54Z",
+   "net": "2026-12-13T00:20:00Z",
+   "net_precision": {
+    "id": 1,
+    "name": "Minute",
+    "abbrev": "MIN",
+    "description": "The T-0 is accurate to the minute."
+   },
+   "window_end": "2026-12-13T04:20:00Z",
+   "window_start": "2026-12-13T00:20:00Z",
+   "lsp_name": "SpaceX",
+   "mission": "USSF-xxx (\"TH-4\")",
+   "mission_type": "Government/Top Secret",
+   "pad": "Space Launch Complex 4E",
+   "location": "Vandenberg SFB, CA, USA",
+   "landing": null,
+   "landing_success": null,
+   "launcher": null,
+   "orbit": null,
+   "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_liftof_image_20260816171423.jpg",
+   "infographic": null,
+   "type": "list"
+  },
+  {
+   "id": "22e117bf-041c-49d5-9d09-7b180036e143",
+   "url": "https://ll.thespacedevs.com/2.2.0/launch/22e117bf-041c-49d5-9d09-7b180036e143/",
+   "slug": "ariane-62-metop-sg-b1",
+   "name": "Ariane 62 | Metop-SG B1",
+   "status": {
+    "id": 1,
+    "name": "Go for Launch",
+    "abbrev": "Go",
+    "description": "Current T-0 confirmed by official or reliable sources."
+   },
+   "last_updated": "2026-11-25T09:14:15Z",
+   "net": "2026-12-18T00:36:00Z",
+   "net_precision": {
+    "id": 1,
+    "name": "Minute",
+    "abbrev": "MIN",
+    "description": "The T-0 is accurate to the minute."
+   },
+   "window_end": "2026-12-18T00:36:00Z",
+   "window_start": "2026-12-18T00:36:00Z",
+   "lsp_name": "Arianespace",
+   "mission": "Metop-SG B1",
+   "mission_type": "Earth Science",
+   "pad": "Ariane Launch Area 4",
+   "location": "Guiana Space Centre, French Guiana",
+   "landing": null,
+   "landing_success": null,
+   "launcher": null,
+   "orbit": null,
+   "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/ariane_62_lifto_image_20240711132056.jpeg",
+   "infographic": null,
+   "type": "list"
+  }
+ ]
+}

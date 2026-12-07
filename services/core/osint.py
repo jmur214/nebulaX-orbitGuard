@@ -48,8 +48,13 @@ _SEV_RANK = {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "LOW": 1, "INFO": 0}
 
 def satellites(events: List[dict]) -> List[dict]:
     """Current tracked-satellite catalog (newest TLE_UPDATE per object)."""
-    latest = _latest_by(events, "TLE_UPDATE",
-                        lambda e: (e.get("payload") or {}).get("sat_name"))
+    # Key on NORAD id: names are not unique in real catalogs (dozens of rocket
+    # bodies share "SL-16 R/B"), so keying on name silently drops objects.
+    def _key(e):
+        p = e.get("payload") or {}
+        nid = p.get("norad_id")
+        return f"id:{nid}" if nid is not None else p.get("sat_name")
+    latest = _latest_by(events, "TLE_UPDATE", _key)
     out = []
     for e in latest.values():
         p = e.get("payload") or {}
@@ -61,7 +66,7 @@ def satellites(events: List[dict]) -> List[dict]:
             "geo_lng": p.get("geo_lng"),
             "geo_alt": p.get("geo_alt"),
         })
-    return sorted(out, key=lambda s: s["sat_name"] or "")
+    return sorted(out, key=lambda s: (s["sat_name"] or "", s["norad_id"] or 0))
 
 
 def cves(events: List[dict]) -> List[dict]:

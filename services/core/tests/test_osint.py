@@ -31,6 +31,18 @@ def test_satellites_dedupe_newest():
     assert iss["geo_lat"] == 9              # newest wins
 
 
+def test_satellites_same_name_different_norad_are_distinct():
+    """Real catalogs reuse names (rocket bodies); NORAD id is the identity."""
+    events = [
+        ev("TLE_UPDATE", payload={"sat_name": "SL-16 R/B", "norad_id": 16182}),
+        ev("TLE_UPDATE", payload={"sat_name": "SL-16 R/B", "norad_id": 17590}),
+        ev("TLE_UPDATE", 60, payload={"sat_name": "SL-16 R/B", "norad_id": 17590, "geo_lat": 5}),
+    ]
+    sats = osint.satellites(events)
+    assert [s["norad_id"] for s in sats] == [16182, 17590]
+    assert sats[1]["geo_lat"] == 5
+
+
 def test_cves_prioritised_kev_then_epss_then_cvss():
     events = [
         ev("VULN_REPORT", severity="HIGH", payload={"cve_id": "CVE-A", "cvss": 7.5, "epss": 0.1}),
