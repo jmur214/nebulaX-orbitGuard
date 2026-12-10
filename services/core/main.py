@@ -396,6 +396,13 @@ async def osint_watchlist_hits(db: AsyncSession = Depends(get_db)):
     return {"count": len(hits), "hits": hits}
 
 
+@app.get("/osint/briefing")
+async def osint_briefing(db: AsyncSession = Depends(get_db)):
+    """Analyst briefing: posture, ranked attention queue, feed health."""
+    events = await _osint_events(db)
+    return osint_mod.briefing(events, evaluate_watchlist(_watchlist, events))
+
+
 @app.get("/osint/frameworks")
 async def osint_frameworks(db: AsyncSession = Depends(get_db)):
     """SPARTA (space) × MITRE ATT&CK coverage from observed techniques.

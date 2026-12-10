@@ -2,6 +2,30 @@
 
 Notable changes to NebulaX/OrbitGuard, newest first. For current state, see [docs/STATUS.md](docs/STATUS.md); for the future, see [docs/ROADMAP.md](docs/ROADMAP.md).
 
+## 2026-12-10 — OSINT console redesign
+
+The OSINT surface is rebuilt as an analyst console rather than a set of tables.
+
+- **Briefing** first screen: overall posture with its reason, a ranked "needs
+  attention" queue across space and cyber, per-feed health (live / cached /
+  stale / no data), and CVE exposure per asset you run. New `GET /osint/briefing`.
+- **Live orbital globe** (canvas, no Cesium/WebGL): every catalog object
+  propagated with SGP4 in the browser from its real TLE, computed day/night
+  terminator, close approaches pulsing, click for orbit track and elements.
+- **Dossiers** for satellites, CVEs, indicators, assets and launches: orbital
+  elements from the TLE, CVSS vector, KEV date/product/ransomware use, ASN and
+  hostname, links to NVD / CelesTrak / abuse.ch. Global search (`/`).
+- **Your stack**: CVEs are matched to an inventory of what the platform runs
+  (NASA cFS, OpenSSH, PostgreSQL, Apache httpd, Linux) and tagged space-segment /
+  ground-segment / general. Matching is by product, so the console asks you to
+  confirm versions rather than overclaiming.
+- Feeders now carry CVSS vectors, KEV metadata, C2 hosting context and a
+  live/cached flag per event.
+- New type and palette across the dashboard: IBM Plex Sans / Condensed / Mono
+  replace Courier; the platform home is redesigned to match.
+- `scripts/osint_preview/build.sh` renders the console to one offline HTML file
+  from the real components and real cached data; CI runs the snapshot step.
+
 ## 2026-12-07 — Real cached snapshots + live-format fixes
 
 The bundled fallback data was a handful of hand-written records. It is now real

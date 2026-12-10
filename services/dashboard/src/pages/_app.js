@@ -1,4 +1,5 @@
 import '../styles/globals.css';
+import '../styles/osint.css';
 import { AuthProvider } from '../context/AuthContext';
 // Import Cesium widgets CSS globally to ensure correct rendering
 import "cesium/Build/Cesium/Widgets/widgets.css";

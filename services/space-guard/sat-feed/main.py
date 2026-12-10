@@ -65,6 +65,7 @@ def main():
             last_tle_fetch = time.time()
         sats = positions(tle_text, limit=MAX_SATS)
         for s in sats:
+            s["feed_mode"] = "cached" if source == "cached" else "live"
             emit(s)
         if first:
             print(f" [ sat-feed ] {len(sats)} satellites ({source})")

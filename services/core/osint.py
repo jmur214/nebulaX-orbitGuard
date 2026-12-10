@@ -10,7 +10,9 @@ unit-test without a DB.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+import math
+import re
 from typing import Dict, Iterable, List, Optional
 
 
@@ -46,6 +48,42 @@ def _latest_by(events: Iterable[dict], etype: str, key_path) -> Dict[str, dict]:
 _SEV_RANK = {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "LOW": 1, "INFO": 0}
 
 
+_MU = 398600.4418          # km^3/s^2, Earth gravitational parameter
+_RE = 6378.137             # km, WGS-84 equatorial radius
+
+
+def orbital_elements(line2: str) -> Optional[dict]:
+    """Classical elements from TLE line 2 (fixed columns): inclination, period,
+    apogee/perigee altitude and orbit regime. Pure math, no propagator."""
+    try:
+        inc = float(line2[8:16])
+        ecc = float("0." + line2[26:33].strip())
+        n = float(line2[52:63])                      # revolutions per day
+    except (ValueError, TypeError, IndexError):
+        return None
+    if n <= 0:
+        return None
+    n_rad = n * 2 * math.pi / 86400.0
+    a = (_MU / (n_rad ** 2)) ** (1 / 3)
+    apo, peri = a * (1 + ecc) - _RE, a * (1 - ecc) - _RE
+    regime = ("LEO" if apo < 2000 else "GEO" if 35000 < a - _RE < 36500 and ecc < 0.05
+              else "HEO" if ecc > 0.25 else "MEO")
+    return {"inclination_deg": round(inc, 2), "eccentricity": round(ecc, 5),
+            "period_min": round(1440.0 / n, 1), "apogee_km": round(apo),
+            "perigee_km": round(peri), "regime": regime}
+
+
+def object_category(name: str) -> str:
+    """CelesTrak names encode the object class: rocket bodies ("R/B") and
+    debris ("DEB"); everything else is a payload."""
+    up = (name or "").upper()
+    if "DEB" in up:
+        return "debris"
+    if "R/B" in up:
+        return "rocket_body"
+    return "payload"
+
+
 def satellites(events: List[dict]) -> List[dict]:
     """Current tracked-satellite catalog (newest TLE_UPDATE per object)."""
     # Key on NORAD id: names are not unique in real catalogs (dozens of rocket
@@ -58,19 +96,70 @@ def satellites(events: List[dict]) -> List[dict]:
     out = []
     for e in latest.values():
         p = e.get("payload") or {}
+        tle = p.get("tle") if isinstance(p.get("tle"), dict) else None
         out.append({
             "sat_name": p.get("sat_name"),
             "norad_id": p.get("norad_id"),
             "country": p.get("country", "UNK"),
+            "category": object_category(p.get("sat_name")),
             "geo_lat": p.get("geo_lat"),
             "geo_lng": p.get("geo_lng"),
             "geo_alt": p.get("geo_alt"),
+            "tle": tle,
+            "elements": orbital_elements(tle["line2"]) if tle else None,
         })
     return sorted(out, key=lambda s: (s["sat_name"] or "", s["norad_id"] or 0))
 
 
+# Space-segment software: flight software, crypto for the space link, mission
+# control and ground-station frameworks. A CVE here can reach the spacecraft.
+SPACE_SEGMENT_PATTERNS = [
+    r"core flight system", r"\bcfs\b", r"cryptolib", r"\bccsds\b", r"ait-core",
+    r"\byamcs\b", r"openc3", r"open ?mct", r"gnu ?radio", r"telecommand",
+    r"ground station", r"satellite",
+]
+
+# What the operator actually runs (Astra Dynamics' stack in this platform),
+# so the tool can say "this CVE affects you", not just "this CVE exists".
+DEFAULT_INVENTORY = [
+    {"asset": "NASA cFS", "role": "Astra-1 flight software",
+     "patterns": [r"core flight system", r"\bcfs\b"],
+     # CryptoLib advisories mention cFS as the host; the flaw is in CryptoLib
+     "exclude": [r"cryptolib"]},
+    {"asset": "OpenSSH", "role": "ground-segment remote access",
+     "patterns": [r"openssh"]},
+    {"asset": "PostgreSQL", "role": "mission data store",
+     "patterns": [r"postgresql"]},
+    {"asset": "Apache HTTP Server", "role": "operator web portal",
+     "patterns": [r"apache http server", r"\bhttpd\b"]},
+    {"asset": "Linux kernel", "role": "ground-segment hosts",
+     "patterns": [r"linux kernel"]},
+]
+
+
+def _cve_text(p: dict) -> str:
+    return f"{p.get('description') or ''} {p.get('kev_product') or ''}".lower()
+
+
+def cve_segment(p: dict) -> str:
+    text = _cve_text(p)
+    if any(re.search(pat, text) for pat in SPACE_SEGMENT_PATTERNS):
+        return "space"
+    if any(k in text for k in GROUND_SEGMENT_KEYWORDS):
+        return "ground"
+    return "general"
+
+
+def cve_exposure(p: dict, inventory: Optional[List[dict]] = None) -> List[str]:
+    text = _cve_text(p)
+    return [item["asset"] for item in (inventory or DEFAULT_INVENTORY)
+            if any(re.search(pat, text) for pat in item["patterns"])
+            and not any(re.search(pat, text) for pat in item.get("exclude", []))]
+
+
 def cves(events: List[dict]) -> List[dict]:
-    """Current CVEs (newest per CVE id), most severe first."""
+    """Current CVEs (newest per CVE id), most urgent first: actively exploited,
+    then exploit probability, then severity."""
     latest = _latest_by(events, "VULN_REPORT",
                         lambda e: (e.get("payload") or {}).get("cve_id"))
     out = []
@@ -79,11 +168,18 @@ def cves(events: List[dict]) -> List[dict]:
         out.append({
             "cve_id": p.get("cve_id"),
             "cvss": p.get("cvss"),
+            "cvss_vector": p.get("cvss_vector"),
             "severity": e.get("severity"),
             "kev": bool(p.get("kev")),
+            "kev_date_added": p.get("kev_date_added"),
+            "kev_product": p.get("kev_product"),
+            "kev_ransomware": p.get("kev_ransomware"),
             "epss": p.get("epss"),
+            "published": p.get("published"),
             "description": p.get("description"),
             "source": p.get("source"),
+            "segment": cve_segment(p),
+            "exposure": cve_exposure(p),
         })
     return sorted(out, key=lambda c: (c["kev"], c["epss"] or 0, c["cvss"] or 0), reverse=True)
 
@@ -100,9 +196,15 @@ def iocs(events: List[dict]) -> List[dict]:
             "ioc_type": p.get("ioc_type"),
             "malware": p.get("malware"),
             "country": p.get("country"),
+            "port": p.get("port"),
+            "status": p.get("status"),
+            "first_seen": p.get("first_seen"),
+            "last_online": p.get("last_online"),
+            "as_name": p.get("as_name"),
+            "hostname": p.get("hostname"),
             "source": p.get("source"),
         })
-    return sorted(out, key=lambda i: i["ioc"] or "")
+    return sorted(out, key=lambda i: (i["status"] != "online", i["ioc"] or ""))
 
 
 def space_sa(events: List[dict]) -> dict:
@@ -257,4 +359,169 @@ def overview(events: List[dict]) -> dict:
         "top_cves": cve_list[:5],
         "top_indicators": ioc_list[:5],
         "top_conjunctions": space["conjunctions"][:5],
+    }
+
+
+# --- Briefing: posture, what needs attention, and whether the feeds are healthy
+
+_RANK = {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "LOW": 1, "INFO": 0}
+
+# Every OSINT feed, keyed by the event type it publishes. `expect_min` is how
+# often it should refresh; a feed silent for 3x that is reported stale.
+FEEDS = [
+    {"id": "satellites", "label": "Satellite catalog", "source": "CelesTrak GP",
+     "event_type": "TLE_UPDATE", "expect_min": 1},
+    {"id": "vulnerabilities", "label": "Vulnerabilities", "source": "NVD + CISA KEV + FIRST EPSS",
+     "event_type": "VULN_REPORT", "expect_min": 60},
+    {"id": "indicators", "label": "Threat indicators", "source": "abuse.ch Feodo Tracker",
+     "event_type": "IOC_REPORT", "expect_min": 60},
+    {"id": "launches", "label": "Launches", "source": "Launch Library 2",
+     "event_type": "LAUNCH_UPCOMING", "expect_min": 60},
+    {"id": "space_weather", "label": "Space weather", "source": "NOAA SWPC",
+     "event_type": "SPACE_WEATHER", "expect_min": 60},
+    {"id": "conjunctions", "label": "Conjunctions", "source": "SOCRATES / CDM",
+     "event_type": "CONJUNCTION", "expect_min": 60},
+    {"id": "rf", "label": "RF / GNSS", "source": "RTL-SDR ground station",
+     "event_type": "GNSS_INTERFERENCE", "expect_min": 10},
+]
+
+
+def feeds(events: List[dict], now: Optional[datetime] = None) -> List[dict]:
+    """Per-feed health: last update, volume, live vs cached, stale."""
+    now = now or datetime.now(timezone.utc)
+    out = []
+    for f in FEEDS:
+        mine = [e for e in events if e.get("event_type") == f["event_type"]]
+        stamps = [t for t in (_ts(e) for e in mine) if t]
+        last = max(stamps) if stamps else None
+        latest = max(mine, key=lambda e: _ts(e) or now) if mine else None
+        mode = ((latest or {}).get("payload") or {}).get("feed_mode") if latest else None
+        age_min = (now - last).total_seconds() / 60 if last else None
+        status = ("offline" if last is None else
+                  "stale" if age_min > 3 * f["expect_min"] else
+                  "cached" if mode == "cached" else "live")
+        out.append({"id": f["id"], "label": f["label"], "source": f["source"],
+                    "count": len(mine), "last_update": last.isoformat() if last else None,
+                    "mode": mode, "status": status})
+    return out
+
+
+def _sentence(text: str) -> str:
+    return text[:1].upper() + text[1:] + "."
+
+
+def _item(severity, kind, title, detail, ref=None):
+    return {"severity": severity, "kind": kind, "title": title, "detail": detail, "ref": ref}
+
+
+def briefing(events: List[dict], watch_hits: Optional[List[dict]] = None,
+             now: Optional[datetime] = None) -> dict:
+    """The analyst's first screen: an overall posture, a ranked queue of what
+    needs attention across space and cyber, and feed health."""
+    now = now or datetime.now(timezone.utc)
+    items = []
+    space = space_sa(events)
+
+    for c in space["conjunctions"]:
+        miss = c.get("miss_distance_km")
+        if miss is None or miss >= 5:
+            continue
+        items.append(_item("CRITICAL" if miss < 1 else "HIGH", "conjunction",
+                           f"Close approach: {c.get('primary')} and {c.get('secondary')}",
+                           f"{miss} km predicted miss distance"
+                           + (f", closest approach {c['tca']}" if c.get("tca") else ""),
+                           {"type": "satellite", "id": c.get("primary")}))
+
+    # Inventory matching is by product, not version, so group by asset and say
+    # "verify" rather than claiming each CVE definitely applies.
+    cve_list = cves(events)
+    exposed = [c for c in cve_list if c["exposure"]]
+    role = {i["asset"]: i["role"] for i in DEFAULT_INVENTORY}
+    by_asset: Dict[str, List[dict]] = {}
+    for c in exposed:
+        for a in c["exposure"]:
+            by_asset.setdefault(a, []).append(c)
+    for asset, lst in by_asset.items():
+        n_kev = sum(1 for c in lst if c["kev"])
+        top = max(lst, key=lambda c: (c["kev"], c["epss"] or 0))
+        sev = "HIGH" if n_kev else "MEDIUM" if (top["epss"] or 0) >= 0.1 else "LOW"
+        items.append(_item(sev, "exposure",
+                           f"{asset}: {len(lst)} known CVE{'s' if len(lst) != 1 else ''}"
+                           + (f", {n_kev} actively exploited" if n_kev else ""),
+                           f"{role.get(asset, '')}. Most urgent: {top['cve_id']}"
+                           + (f" (EPSS {(top['epss'] or 0) * 100:.1f}%)" if top['epss'] is not None else "")
+                           + ". Versions aren't inventoried, so confirm which apply.",
+                           {"type": "asset", "id": asset}))
+
+    kev_space = [c for c in cve_list if c["kev"] and c["segment"] != "general" and not c["exposure"]]
+    for c in kev_space[:3]:
+        items.append(_item("HIGH", "kev",
+                           f"Actively exploited: {c['kev_product'] or c['cve_id']}",
+                           f"{c['cve_id']} ({c['segment']}-segment software), added to CISA KEV "
+                           f"{c['kev_date_added'] or ''}".strip(),
+                           {"type": "cve", "id": c["cve_id"]}))
+
+    w = space["space_weather"] or {}
+    kp = w.get("kp_index")
+    if kp is not None and kp >= 5:
+        items.append(_item("HIGH" if kp >= 7 else "MEDIUM", "space_weather",
+                           f"Geomagnetic storm, Kp {kp}",
+                           "Expect degraded GNSS accuracy, HF comms and increased drag on LEO objects.",
+                           {"type": "environment", "id": "kp"}))
+
+    for i in iocs(events):
+        if i.get("status") == "online":
+            items.append(_item("MEDIUM", "indicator",
+                               f"Active botnet C2: {i['ioc']}",
+                               f"{i.get('malware') or 'malware'} controller online"
+                               + (f", {i['as_name']}" if i.get("as_name") else ""),
+                               {"type": "indicator", "id": i["ioc"]}))
+
+    grouped: Dict[str, List[dict]] = {}
+    for h in watch_hits or []:
+        w_ = h.get("watch") or {}
+        grouped.setdefault(str(w_.get("label") or w_.get("value")), []).append(h)
+    for label, hs in grouped.items():
+        worst = max(hs, key=lambda h: _RANK.get(h.get("severity", "INFO"), 0))
+        items.append(_item(worst.get("severity", "INFO"), "watch",
+                           f"Watchlist: {label}",
+                           worst.get("reason", "") + (f" (+{len(hs) - 1} more matches)" if len(hs) > 1 else ""),
+                           {"type": "watch", "id": label}))
+
+    for l in space["launches"]:
+        try:
+            net = datetime.fromisoformat(str(l.get("net")).replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if timedelta(0) <= net - now <= timedelta(hours=48):
+            items.append(_item("INFO", "launch", f"Launch within 48h: {l.get('name')}",
+                               f"{l.get('provider') or ''} from {l.get('location') or l.get('pad') or 'TBD'}",
+                               {"type": "launch", "id": l.get("name")}))
+
+    items.sort(key=lambda i: -_RANK.get(i["severity"], 0))
+    n_crit = sum(1 for i in items if i["severity"] == "CRITICAL")
+    n_high = sum(1 for i in items if i["severity"] == "HIGH")
+    posture = ("SEVERE" if n_crit >= 3 else "HIGH" if n_crit else "ELEVATED" if n_high
+               else "GUARDED" if any(i["severity"] == "MEDIUM" for i in items) else "NOMINAL")
+    reasons = []
+    def _n(n, one, many):
+        return f"{n} {one if n == 1 else many}"
+    n_conj = sum(1 for i in items if i["kind"] == "conjunction")
+    if n_conj:
+        reasons.append(f"{_n(n_conj, 'close approach', 'close approaches')} under 5 km")
+    if exposed:
+        reasons.append(f"{_n(len(exposed), 'known CVE', 'known CVEs')} in software you run, "
+                       f"{sum(1 for c in exposed if c['kev'])} actively exploited")
+    if kp is not None and kp >= 5:
+        reasons.append(f"geomagnetic storm (Kp {kp})")
+    return {
+        "generated_at": now.isoformat(),
+        "posture": posture,
+        "posture_reason": (_sentence("; ".join(reasons)) if reasons
+                           else "No significant space or cyber threats in current intel."),
+        "counts": {"critical": n_crit, "high": n_high, "total": len(items)},
+        "attention": items[:15],
+        "feeds": feeds(events, now),
+        "space_weather": w or None,
+        "inventory": [{"asset": i["asset"], "role": i["role"]} for i in DEFAULT_INVENTORY],
     }

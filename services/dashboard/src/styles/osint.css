@@ -1,0 +1,15 @@
+/* OrbitGuard OSINT console: small global rules Tailwind utilities don't cover.
+   Shared by the dashboard (imported in _app.js) and the static preview build. */
+.og-root { font-family: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: #090D14; color: #E6EBF2; -webkit-font-smoothing: antialiased; color-scheme: dark; }
+.og-root ::selection { background: #7A5A1F; color: #fff; }
+.og-root .tnum { font-variant-numeric: tabular-nums; }
+.og-root .og-scroll { scrollbar-width: thin; scrollbar-color: #283345 transparent; }
+.og-root .og-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+.og-root .og-scroll::-webkit-scrollbar-thumb { background: #283345; border-radius: 4px; }
+.og-root .og-label { font-family: "IBM Plex Sans Condensed", "IBM Plex Sans", ui-sans-serif, sans-serif;
+  text-transform: uppercase; letter-spacing: .09em; font-weight: 600; font-size: 11px; }
+.og-root h1, .og-root h2, .og-root h3 { text-wrap: balance; }
+.og-root :focus-visible { outline: 2px solid #F0B341; outline-offset: 2px; border-radius: 2px; }
+.og-root input::placeholder { color: #6B778C; }
+@media (prefers-reduced-motion: reduce) { .og-root * { animation: none !important; transition: none !important; } }

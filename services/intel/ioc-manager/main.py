@@ -49,6 +49,7 @@ def main():
     while True:
         events, source = fetch()
         for ev in events[:MAX_IOCS]:
+            ev["payload"]["feed_mode"] = "cached" if source == "cached" else "live"
             try:
                 requests.post(INGEST_URL, json=ev, timeout=3)
             except requests.RequestException:

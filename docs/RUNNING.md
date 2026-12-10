@@ -77,3 +77,10 @@ is killed with `OOMKilled`, raise that number rather than lowering the limits
 - The dashboard build (Next.js + Cesium) is the slow step (~1–2 min) — the
   hybrid `./dev.sh` path avoids rebuilding it by running it on the host.
 - cFS (full only) adds a few minutes the first time.
+
+## Showing the OSINT console without running anything
+
+`scripts/osint_preview/build.sh` writes `osint-preview.html`: the real console
+components, fed by the bundled real feed data, in one offline file you can open
+in any browser. It needs Python with `skyfield` and the dashboard's
+`node_modules` (`cd services/dashboard && npm ci`).

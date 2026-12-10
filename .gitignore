@@ -53,3 +53,6 @@ htmlcov/
 *.bsp.download
 .venv-demo/
 .demo.db
+
+# OSINT console static preview (scripts/osint_preview/build.sh)
+osint-preview.html

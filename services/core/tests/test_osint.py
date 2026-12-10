@@ -199,3 +199,104 @@ async def test_lookup_and_risk_endpoints(client):
                       payload={"ioc": "45.142.212.61", "malware": "Emotet"}))
     assert (await client.get("/osint/lookup", params={"indicator": "45.142.212.61"})).json()["known_bad"] is True
     assert "satellites_at_risk" in (await client.get("/osint/risk")).json()
+
+
+# --- orbital elements, object class, CVE segment/exposure, briefing ---------
+
+ISS_L2 = "2 25544  51.6301 170.2480 0007327  98.9691 261.2127 15.49739650598373"
+
+
+def test_orbital_elements_iss():
+    el = osint.orbital_elements(ISS_L2)
+    assert el["inclination_deg"] == 51.63
+    assert 92.5 < el["period_min"] < 93.5          # ~92.9 min
+    assert 400 < el["perigee_km"] < 430 and 400 < el["apogee_km"] < 440
+    assert el["regime"] == "LEO"
+
+
+def test_orbital_elements_geo_and_bad_input():
+    # a GEO object: ~1.0027 rev/day, near-zero eccentricity
+    geo = osint.orbital_elements("2 99999   0.0500  90.0000 0001000 270.0000  90.0000  1.00270000    10")
+    assert geo["regime"] == "GEO" and 35000 < geo["apogee_km"] < 36500
+    assert osint.orbital_elements("garbage") is None
+
+
+def test_object_category():
+    assert osint.object_category("ISS (ZARYA)") == "payload"
+    assert osint.object_category("SL-16 R/B") == "rocket_body"
+    assert osint.object_category("COSMOS 2251 DEB") == "debris"
+
+
+def test_satellites_carry_tle_and_elements():
+    events = [ev("TLE_UPDATE", payload={"sat_name": "ISS (ZARYA)", "norad_id": 25544,
+                                         "tle": {"line1": "1 25544U ...", "line2": ISS_L2}})]
+    s = osint.satellites(events)[0]
+    assert s["tle"]["line2"] == ISS_L2 and s["elements"]["regime"] == "LEO"
+    assert s["category"] == "payload"
+
+
+def test_cve_segment_and_exposure():
+    cfs = {"description": "NASA cFS (Core Flight System) Aquila is vulnerable to path traversal"}
+    assert osint.cve_segment(cfs) == "space"
+    assert osint.cve_exposure(cfs) == ["NASA cFS"]
+    ocfs = {"description": "In the Linux kernel, ocfs2: fix a deadlock"}
+    assert osint.cve_segment(ocfs) == "ground"           # word-boundary: ocfs2 is not cFS
+    assert osint.cve_exposure(ocfs) == ["Linux kernel"]
+    assert osint.cve_segment({"description": "WordPress plugin XSS"}) == "general"
+    crypto = {"description": "CryptoLib secures links for spacecraft running the core Flight System (cFS)"}
+    assert osint.cve_segment(crypto) == "space" and osint.cve_exposure(crypto) == []
+
+
+def test_briefing_groups_watch_hits():
+    hits = [{"watch": {"label": "OpenSSH"}, "severity": "HIGH", "reason": "keyword match"},
+            {"watch": {"label": "OpenSSH"}, "severity": "CRITICAL", "reason": "keyword match"}]
+    b = osint.briefing([], hits, now=T0)
+    w = [i for i in b["attention"] if i["kind"] == "watch"]
+    assert len(w) == 1 and w[0]["severity"] == "CRITICAL" and "+1 more" in w[0]["detail"]
+
+
+def test_briefing_ranks_and_postures():
+    events = [
+        ev("CONJUNCTION", payload={"primary": "ASTRA-1", "secondary": "DEB", "miss_distance_km": 0.6}),
+        ev("VULN_REPORT", severity="HIGH", payload={"cve_id": "CVE-2025-25371", "cvss": 7.5, "epss": 0.006,
+           "description": "NASA cFS (Core Flight System) Aquila path traversal"}),
+        ev("VULN_REPORT", severity="CRITICAL", payload={"cve_id": "CVE-2024-6387", "cvss": 8.1, "kev": True,
+           "epss": 0.99, "description": "A signal handler race condition was found in OpenSSH's server"}),
+        ev("SPACE_WEATHER", payload={"kp_index": 7.0, "geomagnetic_storm": True}),
+        ev("IOC_REPORT", payload={"ioc": "50.16.16.211", "status": "online", "malware": "QakBot"}),
+    ]
+    b = osint.briefing(events, now=T0)
+    assert b["posture"] == "HIGH"                     # criticals present, fewer than 3
+    sev = [i["severity"] for i in b["attention"]]
+    assert sev == sorted(sev, key=lambda x: -osint._RANK[x])
+    kinds = {i["kind"] for i in b["attention"]}
+    assert {"conjunction", "exposure", "space_weather", "indicator"} <= kinds
+    ssh = next(i for i in b["attention"] if i["kind"] == "exposure" and "OpenSSH" in i["title"])
+    assert ssh["severity"] == "HIGH" and "actively exploited" in ssh["title"]
+    assert "CVE-2024-6387" in ssh["detail"] and "confirm" in ssh["detail"]
+    assert b["posture_reason"].startswith("1 close approach under 5 km")
+    assert "known CVEs in software you run" in b["posture_reason"] and b["posture_reason"].endswith(".")
+
+
+def test_briefing_nominal_when_quiet():
+    b = osint.briefing([ev("SPACE_WEATHER", payload={"kp_index": 2.0})], now=T0)
+    assert b["posture"] == "NOMINAL" and b["attention"] == []
+
+
+def test_feed_health():
+    events = [ev("TLE_UPDATE", 0, payload={"sat_name": "A", "feed_mode": "live"}),
+              ev("VULN_REPORT", -4 * 3600, payload={"cve_id": "X", "feed_mode": "cached"})]
+    f = {x["id"]: x for x in osint.feeds(events, now=T0 + timedelta(seconds=30))}
+    assert f["satellites"]["status"] == "live"
+    assert f["vulnerabilities"]["status"] == "stale"   # 4h old, expected hourly
+    assert f["launches"]["status"] == "offline"
+
+
+async def test_briefing_endpoint(client):
+    await client.post("/events/ingest", json=make_event(origin_module="space.space-intel",
+                      event_type="CONJUNCTION", severity="CRITICAL",
+                      payload={"primary": "ASTRA-1", "secondary": "DEB", "miss_distance_km": 0.6}))
+    b = (await client.get("/osint/briefing")).json()
+    assert b["posture"] == "HIGH"
+    assert b["attention"][0]["kind"] == "conjunction"
+    assert {f["id"] for f in b["feeds"]} >= {"satellites", "conjunctions"}

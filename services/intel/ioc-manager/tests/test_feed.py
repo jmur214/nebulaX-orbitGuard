@@ -21,6 +21,8 @@ def test_parses_cached_feodo():
     assert first["payload"]["malware"] == "Emotet"
     assert first["context"]["related_ip"] == "162.243.103.246"   # IP IOCs carry related_ip
     assert first["payload"]["source"] == "abuse.ch Feodo Tracker"
+    assert first["payload"]["as_name"] == "DIGITALOCEAN-ASN"
+    assert first["payload"]["last_online"] == "2026-03-07"
 
 
 def test_feodo_skips_records_without_ip():

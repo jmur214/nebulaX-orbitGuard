@@ -35,6 +35,10 @@ def parse_feodo(records: List[dict]) -> List[dict]:
             "country": r.get("country"),
             "status": r.get("status"),
             "first_seen": r.get("first_seen"),
+            "last_online": r.get("last_online"),
+            "as_number": r.get("as_number"),
+            "as_name": r.get("as_name"),
+            "hostname": r.get("hostname"),
             "source": "abuse.ch Feodo Tracker",
         }))
     return out

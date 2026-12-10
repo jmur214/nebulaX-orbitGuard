@@ -32,16 +32,45 @@ The heavy `space-guard/space-tracker` is the richer satellite path (live TLEs +
 ML country attribution + the six-module war detector); `sat-feed` is the lean,
 always-works alternative used in the `scenario` profile.
 
-## The OSINT tool — surface 02
+## The OSINT console — surface 02
 
 The platform has **two surfaces over one event bus**: the wargame *Range* and a
-standalone **OSINT tool** (`/osint` in the dashboard — open, no login). The tool
-reads the intel subset of events and presents current space + cyber situational
-awareness independent of any exercise, so the same system is both a demo *and* a
-real analyst tool. Views: overview, satellite catalog (search/filter), CVEs
-prioritised by KEV→EPSS→CVSS, threat indicators, space SA (conjunctions /
-launches / space weather), per-satellite risk, SPARTA×ATT&CK coverage, indicator
-lookup, and watchlists with live alerting.
+standalone **OSINT console** (`/osint` in the dashboard, open, no login). It
+reads the intel subset of events and gives current space + cyber situational
+awareness independent of any exercise, so the same system is a demo *and* a
+real analyst tool.
+
+| View | What it's for |
+|---|---|
+| **Briefing** | The first screen. An overall posture (Nominal → Severe) with the reason, a ranked *needs attention* queue across space and cyber, feed health (live / cached / stale / no data), and CVE exposure per asset you run. |
+| **Orbit** | A live globe: every catalog object propagated with SGP4 in the browser from its CelesTrak TLE, the real day/night terminator, close approaches pulsing. Click an object for its orbit track and elements. |
+| **Vulnerabilities** | CVEs ranked by CISA KEV, then FIRST EPSS, then CVSS; filter by *in your stack*, *actively exploited*, *space segment*, *ground segment*. |
+| **Threat indicators** | Botnet C2 servers with status, hosting ASN, first/last seen. |
+| **Space environment** | NOAA K-index history against the storm threshold, the launch manifest, screened conjunctions. |
+| **Watchlist** | Watch a satellite, IP, CVE or keyword; matches show up here and in the briefing. |
+| **Frameworks** | Observed adversary techniques mapped onto SPARTA via an ATT&CK crosswalk (fills from Range activity). |
+
+Every satellite, CVE, indicator, asset and launch opens a dossier (orbital
+elements and TLE; CVSS vector, KEV date and ransomware use; ASN and hostname)
+with links out to the source. Press `/` to search everything.
+
+**Your stack.** `DEFAULT_INVENTORY` in `services/core/osint.py` lists what Astra
+Dynamics runs (NASA cFS on Astra-1, OpenSSH, PostgreSQL, Apache httpd, Linux).
+CVEs naming those products are flagged and grouped per asset in the briefing.
+Matching is by product, not version, so the console says *confirm which apply*
+rather than claiming each CVE is exploitable here.
+
+**Segments.** Each CVE is tagged *space segment* (flight software, space-link
+crypto, mission control: cFS, CryptoLib, Yamcs, OpenC3 COSMOS, Open MCT…),
+*ground segment* (VPNs, SSH, web servers, SCADA…) or *general IT*.
+
+### Static preview
+
+`scripts/osint_preview/build.sh` renders the console to one offline HTML file
+from the **real components**: it runs the bundled feed samples through the real
+feeder parsers and core aggregation (`snapshot.py`), bundles `OsintApp` with
+esbuild and compiles the same Tailwind config. Handy for showing the tool
+without running the platform; CI runs the snapshot step on every push.
 
 ### The `/osint` API (core)
 
@@ -50,9 +79,10 @@ without a DB:
 
 | Endpoint | What |
 |---|---|
+| `GET /osint/briefing` | posture, ranked attention queue, feed health, Kp history, inventory |
 | `GET /osint/overview` | headline tiles (satellites, cyber, RF, space SA) |
-| `GET /osint/satellites?q=&country=` | tracked-satellite catalog |
-| `GET /osint/cves?kev_only=` | CVEs, actively-exploited and high-EPSS first |
+| `GET /osint/satellites?q=&country=` | catalog with TLE, object class and orbital elements |
+| `GET /osint/cves?kev_only=` | CVEs, actively-exploited and high-EPSS first, with segment + exposure |
 | `GET /osint/iocs` | current threat indicators |
 | `GET /osint/space` | conjunctions (closest first), launches, space weather |
 | `GET /osint/risk` | per-satellite risk: conjunction × environment |

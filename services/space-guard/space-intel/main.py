@@ -44,6 +44,9 @@ def collect():
         with open(os.path.join(_CACHE, "conjunctions.json")) as fh:
             conj, s3 = json.load(fh), "cached"
     events += parse_conjunctions(conj)
+    mode = {"LAUNCH_UPCOMING": s1, "SPACE_WEATHER": s2, "CONJUNCTION": s3}
+    for ev in events:   # lets the OSINT tool show live vs cached per feed
+        ev["payload"]["feed_mode"] = mode.get(ev["event_meta"]["event_type"], "cached")
     return events, (s1, s2, s3)
 
 
