@@ -104,3 +104,25 @@ export const SEGMENT = {
   ground: { label: 'Ground segment', tone: 'text-og-amber border-og-amber/40' },
   general: { label: 'General IT', tone: 'text-og-dim border-og-line2' },
 };
+
+// CelesTrak SATCAT owner codes -> readable names.
+export const OWNERS = {
+  US: 'United States', CIS: 'Russia / CIS', PRC: 'China', JPN: 'Japan', FR: 'France', ESA: 'ESA',
+  ARGN: 'Argentina', CA: 'Canada', ISS: 'ISS partners', IT: 'Italy', IND: 'India', SAUD: 'Saudi Arabia',
+  UK: 'United Kingdom', GER: 'Germany', AD: 'Astra Dynamics', UNK: 'Unknown',
+};
+export const ownerName = (code) => OWNERS[code] || code || 'Unknown';
+
+export function offsetLabel(ms) {
+  const a = Math.abs(ms);
+  if (a < 60000) return 'now';
+  const h = Math.floor(a / 3600000), m = Math.round((a % 3600000) / 60000);
+  const span = h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`;
+  return ms > 0 ? `+${span}` : `−${span}`;
+}
+
+export function localTime(t) {
+  try {
+    return new Date(t).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+  } catch { return fmtDate(new Date(t).toISOString()); }
+}

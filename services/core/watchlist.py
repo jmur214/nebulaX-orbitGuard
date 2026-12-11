@@ -41,8 +41,10 @@ def evaluate(watchlist: List[dict], events: List[dict]) -> List[dict]:
             matched = False
             reason = ""
             if wtype == "satellite":
-                if et == "CONJUNCTION" and str(p.get("primary", "")).lower() == vlow:
-                    matched, reason = True, f"close approach {p.get('miss_distance_km')} km with {p.get('secondary')}"
+                if et == "CONJUNCTION" and vlow in (str(p.get("primary", "")).lower(),
+                                                    str(p.get("secondary", "")).lower()):
+                    other = p.get("secondary") if str(p.get("primary", "")).lower() == vlow else p.get("primary")
+                    matched, reason = True, f"close approach {p.get('miss_distance_km')} km with {other}"
                 elif et == "TLE_UPDATE" and str(p.get("sat_name", "")).lower() == vlow:
                     matched, reason = (e.get("severity") not in (None, "INFO")), "status update"
             elif wtype == "ip":

@@ -15,7 +15,7 @@ makes it reliable:
 > The bundled samples are **real snapshots** of each source (taken 2026-12-07),
 > not hand-written stand-ins: 155 CelesTrak TLEs, 125 NVD records with their
 > EPSS scores and KEV entries, NOAA Kp history, the Launch Library manifest and
-> the Feodo blocklist. The conjunction sample is still illustrative.
+> the Feodo blocklist, plus the CelesTrak SATCAT records for the catalog.
 
 ## Feeds
 
@@ -26,7 +26,9 @@ makes it reliable:
 | **Threat intel (IOCs)** | `intel/ioc-manager` | [abuse.ch Feodo Tracker](https://feodotracker.abuse.ch) botnet C2 IPs; [ThreatFox](https://threatfox.abuse.ch) with a free `THREATFOX_API_KEY` | no (Feodo) / free key (ThreatFox) | `IOC_REPORT` |
 | **GNSS interference / RF** | `space-guard/rf-ingest` | RTL-SDR feed or recorded captures (GPSJam-style ADS-B) | no | `GNSS_INTERFERENCE`, `SATELLITE_PASS_RF` |
 | **CVE exploitation enrichment** | `intel/cve-feeder` | [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) (actively exploited) + [FIRST EPSS](https://www.first.org/epss/) (exploit probability) | no | enriches `VULN_REPORT` (`kev`, `kev_ransomware`, `epss`) |
-| **Space SA** | `space-guard/space-intel` | [Launch Library 2](https://thespacedevs.com) launches; [NOAA SWPC](https://www.swpc.noaa.gov) planetary K-index; Space-Track CDM / CelesTrak SOCRATES conjunctions | no | `LAUNCH_UPCOMING`, `SPACE_WEATHER`, `CONJUNCTION` |
+| **Space SA** | `space-guard/space-intel` | [Launch Library 2](https://thespacedevs.com) launches; [NOAA SWPC](https://www.swpc.noaa.gov) planetary K-index; optional external CDM feed (`CONJUNCTION_URL`) | no | `LAUNCH_UPCOMING`, `SPACE_WEATHER` (`CONJUNCTION` only with a feed) |
+| **Ownership** | `space-guard/sat-feed` | [CelesTrak SATCAT](https://celestrak.org/satcat/) (owner, object type, launch date/site, radar cross-section) | no | enriches `TLE_UPDATE` |
+| **Close approaches** | `space-guard/sat-feed` | **computed**: SGP4 screening of the tracked catalog (see below) | — | `CONJUNCTION` |
 
 The heavy `space-guard/space-tracker` is the richer satellite path (live TLEs +
 ML country attribution + the six-module war detector); `sat-feed` is the lean,
@@ -63,6 +65,45 @@ rather than claiming each CVE is exploitable here.
 **Segments.** Each CVE is tagged *space segment* (flight software, space-link
 crypto, mission control: cFS, CryptoLib, Yamcs, OpenC3 COSMOS, Open MCT…),
 *ground segment* (VPNs, SSH, web servers, SCADA…) or *general IT*.
+
+### Conjunction screening
+
+OrbitGuard screens its own catalog instead of relying on sample data.
+`services/space-guard/sat-feed/screening.py` propagates every object with SGP4
+(vectorised, C-accelerated `sgp4`) over the next 72 h at 60 s steps, drops pairs
+whose perigee/apogee bands can't meet, then refines every candidate minimum to
+the time of closest approach at sub-second resolution. Each encounter carries
+the miss distance, relative speed, altitude and the miss vector in the
+primary's radial / in-track / cross-track frame. About 160 objects screen in
+~4 s. Every encounter involving our own satellite is published, plus the
+closest catalog-wide ones under 10 km.
+
+This is screening on public TLEs, the way CelesTrak SOCRATES works, not a CDM:
+TLE positions carry ~1 km error at epoch and drift a few km a day, and there's
+no covariance, so no collision probability is claimed. TCAs keep millisecond
+precision; at ~15 km/s a one-second rounding moves the pair 15 km apart.
+
+**Astra-1** (the Range's satellite, NORAD 99001) has its own physically valid
+element set: sun-synchronous, ~835 km, 98.75°, in the most congested LEO
+shell. It is the same element set mission control flies (a test keeps the two
+copies identical), it appears on the globe in amber, and its close
+approaches drive the posture. Everyone else's near misses are summarised.
+
+**Encounter replay.** Any close approach opens on the Orbit view with both
+orbits drawn, a live separation readout and a countdown to TCA; replay from
+T−5 min at 10× or freeze at TCA. The globe's time bar scrubs 24 h back to
+72 h ahead at 1×–600×. Browser (satellite.js) and screener (Python sgp4) agree
+on the miss distance to within metres.
+
+### Pass planner (RTL-SDR)
+
+The Pass planner lists every pass in the next 48 h over a ground station (the
+Range's Madrid station, Svalbard, or your own coordinates, kept in the
+browser) for satellites a receive-only RTL-SDR can hear: ISS (145.800 FM,
+145.825 APRS, 437.800 repeater), Meteor-M2 3/4 (137.900 LRPT), SO-50 (436.795
+FM), plus Astra-1. Each pass has rise/set direction, maximum elevation, a sky
+plot, peak Doppler shift per downlink and an antenna suggestion. Computed in
+the browser with SGP4 from the same TLEs.
 
 ### Static preview
 
@@ -146,7 +187,11 @@ same reliability fix applied to the globe's imagery.
 | `NVD_API_KEY` | _(unset)_ | cve-feeder — optional, higher NVD rate limit |
 | `THREATFOX_API_KEY` | _(unset)_ | ioc-manager — use ThreatFox instead of Feodo |
 | `SPACE_INTEL_REFRESH_MIN` | `60` | space-intel — launches/weather/conjunction refresh |
-| `CONJUNCTION_URL` | _(unset)_ | space-intel — JSON CDM feed; else bundled sample |
+| `CONJUNCTION_URL` | _(unset)_ | space-intel — optional external CDM feed (otherwise screening only) |
+| `OWN_ASSETS` | `ASTRA-1` | sat-feed — satellites whose encounters are always published |
+| `SCREEN_HORIZON_H` / `SCREEN_THRESHOLD_KM` | `72` / `25` | sat-feed — screening window and report threshold |
+| `SCREEN_EVERY_MIN` | `60` | sat-feed — how often the catalog is re-screened |
+| `RF_CATNRS` | `25544,57166,59051,27607` | sat-feed — always-tracked receivable satellites |
 
 ## Legal / ToS
 

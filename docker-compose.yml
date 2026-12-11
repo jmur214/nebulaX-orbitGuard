@@ -223,7 +223,8 @@ services:
     deploy:
       resources:
         limits:
-          memory: 192M
+          # positions + hourly conjunction screening of the catalog (numpy)
+          memory: 320M
 
   # Space situational-awareness feeder for the OSINT tool: upcoming launches
   # (Launch Library 2), geomagnetic activity (NOAA SWPC planetary K-index) and

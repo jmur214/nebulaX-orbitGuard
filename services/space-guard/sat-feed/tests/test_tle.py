@@ -48,7 +48,7 @@ def test_subpoint_is_plausible_leo():
     assert p is not None
     assert -90 <= p["geo_lat"] <= 90 and -180 <= p["geo_lng"] <= 180
     assert 300 < p["geo_alt"] < 500
-    assert p["norad_id"] == 25544 and p["country"] == "US"
+    assert p["norad_id"] == 25544 and p["country"] == "ISS"   # SATCAT owner: the ISS partnership
     assert p["tle"]["line1"].startswith("1 25544")
 
 

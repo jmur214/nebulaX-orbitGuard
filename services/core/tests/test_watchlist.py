@@ -21,6 +21,12 @@ def test_satellite_conjunction_hit():
     assert "close approach" in hits[0]["reason"]
 
 
+def test_satellite_hit_on_either_side_of_an_encounter():
+    wl = [{"type": "satellite", "value": "ACS3"}]
+    events = [ev("CONJUNCTION", "MEDIUM", {"primary": "ASTRA-1", "secondary": "ACS3", "miss_distance_km": 5.3})]
+    assert watchlist.evaluate(wl, events)[0]["reason"] == "close approach 5.3 km with ASTRA-1"
+
+
 def test_ip_indicator_hit():
     wl = [{"type": "ip", "value": "45.142.212.61"}]
     events = [ev("IOC_REPORT", "HIGH", {"ioc": "45.142.212.61", "malware": "Emotet"})]

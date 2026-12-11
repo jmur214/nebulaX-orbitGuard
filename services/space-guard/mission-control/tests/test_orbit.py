@@ -24,7 +24,8 @@ def test_subpoint_is_plausible_leo():
     sp = orb().subpoint(T)
     assert -90 <= sp["lat"] <= 90
     assert -180 <= sp["lon"] <= 180
-    assert 300 < sp["alt_km"] < 500          # LEO imaging altitude band
+    # Astra-1 flies a sun-synchronous imaging orbit in the 800-850 km shell
+    assert 790 < sp["alt_km"] < 880
 
 
 def test_position_moves_over_time():

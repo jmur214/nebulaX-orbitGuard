@@ -1,7 +1,8 @@
 // Entity dossier: the slide-over that opens for any satellite, CVE, indicator,
 // asset or launch. Everything links back into the console or out to the source.
 import React, { useEffect, useState } from 'react';
-import { SevTag, Tag, EpssBar, cvssTone, fmtDate, relTime, pct, CATEGORY, SEGMENT } from './fmt';
+import { SevTag, Tag, EpssBar, cvssTone, fmtDate, relTime, pct, CATEGORY, SEGMENT, ownerName, localTime } from './fmt';
+import { satrecFor, findPasses, compass } from './passes';
 
 function Row({ k, children }) {
   return (
@@ -37,46 +38,82 @@ function CopyBlock({ text }) {
   );
 }
 
-function SatelliteDossier({ s, data, open }) {
+function SatelliteDossier({ s, data, open, station }) {
   const el = s.elements || {};
-  const conj = (data.space?.conjunctions || []).filter((c) => c.primary === s.sat_name || c.secondary === s.sat_name);
+  const sc = s.satcat || {};
+  const conj = (data.space?.conjunctions || []).filter((c) => c.primary_norad === s.norad_id || c.secondary_norad === s.norad_id);
   const cat = CATEGORY[s.category] || CATEGORY.payload;
+  const passes = React.useMemo(() => {
+    const rec = satrecFor(s);
+    return rec && station ? findPasses(rec, station, Date.now(), 48, 10).slice(0, 3) : [];
+  }, [s, station]);
   return (
     <>
       <div className="flex flex-wrap gap-2 mb-4">
-        <Tag tone="border-og-line2" ><span style={{ color: cat.hex }}>{cat.label}</span></Tag>
+        {s.own && <Tag tone="text-og-amber border-og-amber/50">Our satellite</Tag>}
+        <Tag tone="border-og-line2"><span style={{ color: cat.hex }}>{cat.label}</span></Tag>
         {el.regime && <Tag>{el.regime}</Tag>}
-        {s.country && s.country !== 'UNK' && <Tag>{s.country}</Tag>}
+        {s.downlinks && <Tag tone="text-og-low border-og-low/40">Receivable with an SDR</Tag>}
       </div>
       {conj.length > 0 && (
         <div className="mb-5 space-y-2">
-          {conj.map((c, i) => (
-            <div key={i} className={`border px-3 py-2 text-sm ${c.miss_distance_km < 1 ? 'border-og-crit/50 bg-og-crit/10' : 'border-og-high/40 bg-og-high/10'}`}>
-              <div className="font-medium">Close approach with {c.primary === s.sat_name ? c.secondary : c.primary}</div>
-              <div className="text-og-dim text-xs mt-0.5 font-mono tnum">
-                {c.miss_distance_km} km · TCA {fmtDate(c.tca)}{c.probability != null ? ` · Pc ${c.probability}` : ''}
-              </div>
-            </div>
-          ))}
+          {conj.slice(0, 4).map((c, i) => {
+            const other = c.primary_norad === s.norad_id ? c.secondary : c.primary;
+            return (
+              <button key={i} onClick={() => open({ type: 'conjunction', id: c.tca, pair: [c.primary_norad, c.secondary_norad] })}
+                className={`w-full text-left border px-3 py-2 text-sm hover:brightness-125 ${c.miss_distance_km < 1 ? 'border-og-crit/50 bg-og-crit/10' : c.miss_distance_km < 5 ? 'border-og-high/40 bg-og-high/10' : 'border-og-med/40 bg-og-med/10'}`}>
+                <div className="flex justify-between gap-2"><span className="font-medium">Close approach with {other}</span><span className="text-og-amber text-xs">Replay ›</span></div>
+                <div className="text-og-dim text-xs mt-0.5 font-mono tnum">
+                  {c.miss_distance_km} km · {c.relative_speed_km_s} km/s · {fmtDate(c.tca)} ({relTime(c.tca)})
+                </div>
+              </button>
+            );
+          })}
         </div>
       )}
       <dl className="mb-5">
-        <Row k="NORAD ID"><span className="font-mono">{s.norad_id}</span></Row>
+        <Row k="NORAD ID"><span className="font-mono">{s.norad_id}</span>{sc.intl_designator && <span className="text-og-mute font-mono"> · {sc.intl_designator}</span>}</Row>
+        <Row k="Operator">{ownerName(s.country)}</Row>
+        <Row k="Launched">{sc.launch_date ? `${sc.launch_date}${sc.launch_site ? ` · ${sc.launch_site}` : ''}` : '—'}</Row>
+        <Row k="Radar cross-section"><span className="font-mono tnum">{sc.rcs_m2 != null ? `${sc.rcs_m2} m²` : '—'}</span></Row>
         <Row k="Inclination"><span className="font-mono tnum">{el.inclination_deg != null ? `${el.inclination_deg}°` : '—'}</span></Row>
         <Row k="Period"><span className="font-mono tnum">{el.period_min != null ? `${el.period_min} min` : '—'}</span></Row>
         <Row k="Perigee / apogee"><span className="font-mono tnum">{el.perigee_km != null ? `${el.perigee_km} / ${el.apogee_km} km` : '—'}</span></Row>
-        <Row k="Eccentricity"><span className="font-mono tnum">{el.eccentricity ?? '—'}</span></Row>
-        <Row k="Sub-point (feed)">
-          <span className="font-mono tnum">
-            {s.geo_lat != null ? `${Number(s.geo_lat).toFixed(2)}°, ${Number(s.geo_lng).toFixed(2)}° · ${Math.round(s.geo_alt)} km` : '—'}
-          </span>
-        </Row>
       </dl>
+      {s.downlinks && (
+        <div className="mb-5">
+          <div className="og-label text-og-mute mb-2">Downlinks</div>
+          <ul className="space-y-1.5">
+            {s.downlinks.map((d) => (
+              <li key={d.mhz} className="text-sm"><span className="font-mono text-og-low">{d.mhz.toFixed(3)} MHz</span>
+                <span className="text-og-dim"> {d.mode}</span><div className="text-xs text-og-mute">{d.what}</div></li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {station && (
+        <div className="mb-5">
+          <div className="og-label text-og-mute mb-2">Next passes over {station.name}</div>
+          {passes.length === 0 ? <div className="text-sm text-og-mute">None above 10° in the next 48 hours.</div> : (
+            <ul className="divide-y divide-og-line border border-og-line">
+              {passes.map((p) => (
+                <li key={p.aos} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                  <span>{localTime(p.aos)} <span className="text-og-mute text-xs">local</span></span>
+                  <span className="font-mono text-xs text-og-dim tnum">max {Math.round(p.maxEl)}° · {compass(p.azAos)}→{compass(p.azLos)} · {Math.round(p.durationS / 60)} min</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
       {s.tle && (<><div className="og-label text-og-mute mb-2">Two-line element set</div><CopyBlock text={`${s.sat_name}\n${s.tle.line1}\n${s.tle.line2}`} /></>)}
-      <div className="flex flex-wrap gap-4 mt-5">
-        <Out href={`https://celestrak.org/satcat/table-satcat.php?CATNR=${s.norad_id}`}>CelesTrak SATCAT</Out>
-        <Out href={`https://www.n2yo.com/satellite/?s=${s.norad_id}`}>N2YO live track</Out>
-      </div>
+      {!s.own && (
+        <div className="flex flex-wrap gap-4 mt-5">
+          <Out href={`https://celestrak.org/satcat/table-satcat.php?CATNR=${s.norad_id}`}>CelesTrak SATCAT</Out>
+          <Out href={`https://www.n2yo.com/satellite/?s=${s.norad_id}`}>N2YO live track</Out>
+        </div>
+      )}
+      {s.own && <p className="text-xs text-og-dim border-l-2 border-og-amber/60 pl-3 mt-5">Astra-1 is the Range's satellite (Astra Dynamics is fictional). Its element set is physically valid and is screened against the real catalog.</p>}
       <button onClick={() => open({ type: 'focus', id: s.norad_id })}
         className="mt-5 w-full py-2 text-sm border border-og-amber/50 text-og-amber hover:bg-og-amber/10">Show on globe</button>
     </>
@@ -207,7 +244,7 @@ export function resolve(ref, data) {
   return null;
 }
 
-export default function Drawer({ entity, data, onClose, open }) {
+export default function Drawer({ entity, data, onClose, open, station }) {
   useEffect(() => {
     const k = (e) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', k);
@@ -227,7 +264,7 @@ export default function Drawer({ entity, data, onClose, open }) {
           <button onClick={onClose} aria-label="Close" className="shrink-0 w-8 h-8 border border-og-line2 text-og-dim hover:text-og-text">✕</button>
         </header>
         <div className="flex-1 overflow-y-auto og-scroll px-5 py-5">
-          {entity.type === 'satellite' && <SatelliteDossier s={entity.body} data={data} open={open} />}
+          {entity.type === 'satellite' && <SatelliteDossier s={entity.body} data={data} open={open} station={station} />}
           {entity.type === 'cve' && <CveDossier c={entity.body} />}
           {entity.type === 'indicator' && <IocDossier i={entity.body} />}
           {entity.type === 'asset' && <AssetDossier a={entity.body} data={data} open={open} />}

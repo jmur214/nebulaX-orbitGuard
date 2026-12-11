@@ -22,11 +22,59 @@ _ts = load.timescale()
 # NORAD id -> operator/country code (for globe colour). Bundled lookup covers the
 # cached set and well-known objects; everything else is "UNK". The full ML
 # attribution lives in the heavy `space-tracker`.
-_COUNTRY_FILE = Path(__file__).resolve().parent / "cached" / "norad_country.json"
+_CACHE = Path(__file__).resolve().parent / "cached"
+_COUNTRY_FILE = _CACHE / "norad_country.json"
 try:
     _COUNTRY = json.loads(_COUNTRY_FILE.read_text())
 except Exception:
     _COUNTRY = {}
+
+# CelesTrak SATCAT records (owner, object type, launch, radar cross-section)
+# and the downlinks a receive-only RTL-SDR can hear, keyed by NORAD id.
+_SATCAT: dict = {}
+_DOWNLINKS: dict = {}
+
+_TYPE_CATEGORY = {"PAY": "payload", "R/B": "rocket_body", "DEB": "debris"}
+
+
+def load_satcat(records) -> None:
+    """Install SATCAT records (live or cached) for enrichment."""
+    _SATCAT.clear()
+    for r in records or []:
+        try:
+            _SATCAT[int(r["NORAD_CAT_ID"])] = r
+        except (KeyError, TypeError, ValueError):
+            continue
+
+
+def load_downlinks(table) -> None:
+    _DOWNLINKS.clear()
+    for k, v in (table or {}).items():
+        if k.isdigit():
+            _DOWNLINKS[int(k)] = v
+
+
+for _f, _fn in (("satcat.json", load_satcat), ("rf_downlinks.json", load_downlinks)):
+    try:
+        _fn(json.loads((_CACHE / _f).read_text()))
+    except Exception:
+        pass
+
+
+def satcat_info(nid: Optional[int]) -> dict:
+    r = _SATCAT.get(nid) if nid is not None else None
+    if not r:
+        return {}
+    return {
+        "owner": r.get("OWNER") or None,
+        "object_type": r.get("OBJECT_TYPE") or None,
+        "category": _TYPE_CATEGORY.get(r.get("OBJECT_TYPE")),
+        "intl_designator": r.get("OBJECT_ID") or None,
+        "launch_date": r.get("LAUNCH_DATE") or None,
+        "launch_site": r.get("LAUNCH_SITE") or None,
+        "rcs_m2": r.get("RCS"),
+        "ops_status": r.get("OPS_STATUS_CODE") or None,
+    }
 
 
 def parse_3le(text: str) -> List[Tuple[str, str, str]]:
@@ -73,15 +121,21 @@ def subpoint(name: str, line1: str, line2: str,
     if not all(math.isfinite(v) for v in (lat, lon, alt)):
         return None
     nid = norad_id(line1)
-    return {
+    cat = satcat_info(nid)
+    out = {
         "sat_name": name,
         "norad_id": nid,
-        "country": country_for(nid),
+        "country": cat.get("owner") or country_for(nid),
         "geo_lat": round(lat, 3),
         "geo_lng": round(lon, 3),
         "geo_alt": round(alt, 1),
         "tle": {"line1": line1, "line2": line2},
     }
+    if cat:
+        out["satcat"] = {k: v for k, v in cat.items() if k != "owner" and v not in (None, "")}
+    if nid in _DOWNLINKS:
+        out["downlinks"] = _DOWNLINKS[nid]
+    return out
 
 
 def positions(text: str, when: Optional[datetime] = None,

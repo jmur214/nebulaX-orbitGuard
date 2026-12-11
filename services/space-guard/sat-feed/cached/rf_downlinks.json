@@ -1,0 +1,41 @@
+{
+ "_note": "Downlinks a receive-only RTL-SDR (500 kHz-1.766 GHz) can hear. Public amateur/meteorological allocations.",
+ "25544": [
+  {
+   "mhz": 145.8,
+   "mode": "FM",
+   "what": "Crew voice contacts and SSTV image events"
+  },
+  {
+   "mhz": 145.825,
+   "mode": "AFSK 1200 bd",
+   "what": "APRS digipeater packets"
+  },
+  {
+   "mhz": 437.8,
+   "mode": "FM",
+   "what": "ARISS cross-band repeater downlink"
+  }
+ ],
+ "57166": [
+  {
+   "mhz": 137.9,
+   "mode": "LRPT (QPSK 72k)",
+   "what": "Weather imagery, decode with SatDump"
+  }
+ ],
+ "59051": [
+  {
+   "mhz": 137.9,
+   "mode": "LRPT (QPSK 72k)",
+   "what": "Weather imagery; operator may move it to 137.100 MHz"
+  }
+ ],
+ "27607": [
+  {
+   "mhz": 436.795,
+   "mode": "FM",
+   "what": "FM repeater downlink (uplink 145.850 MHz, 67 Hz tone)"
+  }
+ ]
+}

@@ -15,8 +15,10 @@ CORE_HOST = os.getenv("CORE_HOST", "nebulax-core")
 INGEST_URL = f"http://{CORE_HOST}:8000/events/ingest"
 LAUNCH_URL = "https://ll.thespacedevs.com/2.2.0/launch/upcoming/?limit=10&mode=list"
 KP_URL = "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json"
-# Conjunctions: Space-Track CDM or CelesTrak SOCRATES. Default to the bundled
-# normalized sample; set CONJUNCTION_URL to a JSON feed of the same shape.
+# Conjunctions are computed by sat-feed's own screening of the catalog. Set
+# CONJUNCTION_URL to also ingest an external feed (Space-Track CDMs, SOCRATES)
+# normalised to {sat_a, sat_b, tca, miss_km, prob}. The bundled
+# cached/conjunctions.json is a parser test fixture and is not published.
 CONJUNCTION_URL = os.getenv("CONJUNCTION_URL")
 REFRESH_MIN = int(os.getenv("SPACE_INTEL_REFRESH_MIN", "60"))
 _CACHE = os.path.join(os.path.dirname(__file__), "cached")
@@ -38,12 +40,10 @@ def collect():
     events += parse_launches(launches)
     kp, s2 = _json(KP_URL, "kp.json")
     events += parse_kp(kp)
+    s3 = None
     if CONJUNCTION_URL:
         conj, s3 = _json(CONJUNCTION_URL, "conjunctions.json")
-    else:
-        with open(os.path.join(_CACHE, "conjunctions.json")) as fh:
-            conj, s3 = json.load(fh), "cached"
-    events += parse_conjunctions(conj)
+        events += parse_conjunctions(conj)
     mode = {"LAUNCH_UPCOMING": s1, "SPACE_WEATHER": s2, "CONJUNCTION": s3}
     for ev in events:   # lets the OSINT tool show live vs cached per feed
         ev["payload"]["feed_mode"] = mode.get(ev["event_meta"]["event_type"], "cached")

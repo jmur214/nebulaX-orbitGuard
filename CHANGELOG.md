@@ -2,6 +2,32 @@
 
 Notable changes to NebulaX/OrbitGuard, newest first. For current state, see [docs/STATUS.md](docs/STATUS.md); for the future, see [docs/ROADMAP.md](docs/ROADMAP.md).
 
+## 2026-12-11 — Real conjunction screening, encounter replay, RTL-SDR pass planner
+
+The space side no longer leans on illustrative data.
+
+- **Conjunction screening** (`sat-feed/screening.py`): SGP4 over the whole
+  catalog for 72 h, altitude-band prefilter, sub-second TCA refinement; miss
+  distance, relative speed, altitude and the RIC miss vector. Replaces the
+  sample conjunctions (space-intel now only ingests an external CDM feed if
+  `CONJUNCTION_URL` is set). TCAs keep millisecond precision: second rounding
+  put the browser replay 8 km off at 15 km/s.
+- **Astra-1 gets its own orbit.** Its "default" element set was the ISS's
+  (NORAD 25544), so it would have screened as a collision with the ISS. It now
+  flies its own sun-synchronous 835 km orbit (NORAD 99001), shared by mission
+  control and the OSINT catalog, and its encounters drive the posture.
+  Others' near misses are summarised, not escalated.
+- **CelesTrak SATCAT** ownership, object type, launch date/site and radar
+  cross-section for every object (no more "UNK").
+- **Globe time control and encounter replay:** scrub −24 h to +72 h at
+  1×–600×; any close approach replays with both orbits, live separation, TCA
+  countdown and the RIC miss vector.
+- **Pass planner** for a receive-only RTL-SDR: 48 h of passes over a chosen
+  station for ISS, Meteor-M2 3/4 and SO-50 (+ Astra-1), with sky plots,
+  downlink frequencies, peak Doppler and antenna suggestions.
+- Watchlist satellite watches match either side of an encounter; watch hits no
+  longer escalate posture on their own (capped at High).
+
 ## 2026-12-10 — OSINT console redesign
 
 The OSINT surface is rebuilt as an analyst console rather than a set of tables.

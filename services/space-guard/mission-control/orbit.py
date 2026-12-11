@@ -1,10 +1,12 @@
 """Astra-1 orbit: real SGP4 propagation and ground-station contact windows.
 
-The shipped default TLE (data/astra1_default.tle) is a real, current LEO
-element set, so Astra-1's position and its passes over the ground station are
-real orbital mechanics — not a scripted timer. Override with a real
-imaging-satellite TLE (e.g. Landsat 9) via ASTRA1_TLE_LINE1 / ASTRA1_TLE_LINE2
-where CelesTrak is reachable.
+Astra-1 is the fictional operator's imaging satellite, so it has its own
+element set (data/astra1_default.tle, NORAD 99001): a physically valid
+sun-synchronous orbit at ~835 km and 98.75 deg, the most congested shell in
+LEO. Propagation, ground-station passes and conjunction screening (sat-feed
+screens it against the real catalog) are real orbital mechanics. The same
+element set ships in services/space-guard/sat-feed/cached/astra1.tle; a test
+keeps the two identical. Override with ASTRA1_TLE_LINE1 / ASTRA1_TLE_LINE2.
 """
 from __future__ import annotations
 
@@ -17,9 +19,8 @@ from typing import Optional
 from skyfield.api import EarthSatellite, load, wgs84
 
 _DEFAULT_TLE = Path(__file__).resolve().parent / "data" / "astra1_default.tle"
-# Default ground station. Mid-latitude so it is reachable by the shipped
-# default TLE's 51.6-deg inclination orbit. For a near-polar imaging TLE
-# (e.g. Landsat), set a high-latitude site like Svalbard (78.23, 15.41).
+# Default ground station. A sun-synchronous orbit passes over every latitude;
+# a high-latitude site like Svalbard (78.23, 15.41) sees more passes per day.
 GS_LAT = float(os.getenv("GROUND_STATION_LAT", "40.43"))
 GS_LON = float(os.getenv("GROUND_STATION_LON", "-3.70"))
 GS_NAME = os.getenv("GROUND_STATION_NAME", "Astra GS-1 (Madrid)")

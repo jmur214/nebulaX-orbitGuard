@@ -4,13 +4,24 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Drawer, { resolve } from './Drawer';
 import { POSTURE, SevTag } from './fmt';
+import { createClock } from './clock';
+import { STATIONS } from './passes';
 import {
-  BriefingView, OrbitView, VulnView, ThreatView, EnvironmentView, WatchView, FrameworksView,
+  BriefingView, OrbitView, PassesView, VulnView, ThreatView, EnvironmentView, WatchView, FrameworksView,
 } from './views';
+
+function loadStation() {
+  try {
+    const s = JSON.parse(window.localStorage.getItem('og-station') || 'null');
+    if (s && Number.isFinite(s.lat) && Number.isFinite(s.lon)) return s;
+  } catch { /* storage blocked: use the default */ }
+  return STATIONS[0];
+}
 
 const VIEWS = [
   { id: 'briefing', label: 'Briefing' },
   { id: 'orbit', label: 'Orbit' },
+  { id: 'passes', label: 'Pass planner' },
   { id: 'vulnerabilities', label: 'Vulnerabilities' },
   { id: 'threats', label: 'Threat indicators' },
   { id: 'environment', label: 'Space environment' },
@@ -144,6 +155,14 @@ export default function OsintApp({ source, platformHref = '/' }) {
   const [view, setView] = useState('briefing');
   const [ref, setRef] = useState(null);
   const [selected, setSelected] = useState(null);
+  const [encounter, setEncounter] = useState(null);
+  const [station, setStationState] = useState(STATIONS[0]);
+  const clock = useMemo(() => createClock(), []);
+  useEffect(() => { setStationState(loadStation()); }, []);
+  const setStation = useCallback((st) => {
+    setStationState(st);
+    try { window.localStorage.setItem('og-station', JSON.stringify(st)); } catch { /* not persisted */ }
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -177,10 +196,24 @@ export default function OsintApp({ source, platformHref = '/' }) {
     window.scrollTo({ top: 0 });
   }, []);
 
+  const startEncounter = useCallback((pair, tca) => {
+    setRef(null); setSelected(null);
+    setEncounter({ pair, tca });
+    clock.set(new Date(tca).getTime() - 5 * 60e3); clock.setRate(10); clock.play();
+    go('orbit');
+  }, [clock, go]);
+
   const open = useCallback((r) => {
-    if (r?.type === 'focus') { setRef(null); setSelected(r.id); go('orbit'); return; }
+    if (r?.type === 'focus') { setRef(null); setEncounter(null); clock.goLive(); setSelected(r.id); go('orbit'); return; }
+    if (r?.type === 'conjunction') { startEncounter(r.pair, r.id); return; }
     setRef(r);
-  }, [go]);
+  }, [go, clock, startEncounter]);
+
+  const showPass = useCallback((p) => {
+    setEncounter(null); setSelected(p.sat.norad_id);
+    clock.set(p.aos - 60e3); clock.setRate(10); clock.play();
+    go('orbit');
+  }, [clock, go]);
 
   const watchOps = {
     addWatch: async (w) => { const s = await source.addWatch(w); setData((d) => ({ ...d, ...s })); },
@@ -204,7 +237,7 @@ export default function OsintApp({ source, platformHref = '/' }) {
         <div className="bg-og-amber/10 border-b border-og-amber/30 text-og-amber text-xs px-4 py-1.5 text-center"
           style={{ paddingLeft: 'max(16px, env(safe-area-inset-left, 0px))', paddingRight: 'max(16px, env(safe-area-inset-right, 0px))' }}>
           Snapshot preview: real feed data captured {source.snapshot?.taken || ''}, running on the real OSINT console code.
-          Conjunction data is illustrative. Live data needs the platform running.
+          Close approaches are screened from that catalog. Live data needs the platform running.
         </div>
       )}
 
@@ -278,8 +311,11 @@ export default function OsintApp({ source, platformHref = '/' }) {
               <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
                 <h1 className="text-2xl font-semibold tracking-tight text-og-text">{VIEWS.find((v) => v.id === view)?.label}</h1>
               </div>
-              {view === 'briefing' && <BriefingView data={data} open={open} go={go} />}
-              {view === 'orbit' && <OrbitView data={data} open={open} selected={selected} setSelected={setSelected} />}
+              {view === 'briefing' && <BriefingView data={data} open={open} go={go} station={station} />}
+              {view === 'orbit' && <OrbitView data={data} open={open} selected={selected} setSelected={setSelected}
+                clock={clock} encounter={encounter} station={station}
+                setEncounter={(e) => { if (e) startEncounter(e.pair, e.tca); else if (encounter) { setEncounter(null); clock.goLive(); } }} />}
+              {view === 'passes' && <PassesView data={data} clock={clock} station={station} setStation={setStation} showOnGlobe={showPass} />}
               {view === 'vulnerabilities' && <VulnView data={data} open={open} />}
               {view === 'threats' && <ThreatView data={data} open={open} />}
               {view === 'environment' && <EnvironmentView data={data} open={open} />}
@@ -290,7 +326,7 @@ export default function OsintApp({ source, platformHref = '/' }) {
         </main>
       </div>
 
-      <Drawer entity={entity} data={data || {}} open={open} onClose={() => setRef(null)} />
+      <Drawer entity={entity} data={data || {}} open={open} station={station} onClose={() => setRef(null)} />
     </div>
   );
 }

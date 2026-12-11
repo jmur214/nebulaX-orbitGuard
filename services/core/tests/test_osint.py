@@ -252,7 +252,7 @@ def test_briefing_groups_watch_hits():
             {"watch": {"label": "OpenSSH"}, "severity": "CRITICAL", "reason": "keyword match"}]
     b = osint.briefing([], hits, now=T0)
     w = [i for i in b["attention"] if i["kind"] == "watch"]
-    assert len(w) == 1 and w[0]["severity"] == "CRITICAL" and "+1 more" in w[0]["detail"]
+    assert len(w) == 1 and w[0]["severity"] == "HIGH" and "+1 more" in w[0]["detail"]   # capped
 
 
 def test_briefing_ranks_and_postures():
@@ -274,7 +274,7 @@ def test_briefing_ranks_and_postures():
     ssh = next(i for i in b["attention"] if i["kind"] == "exposure" and "OpenSSH" in i["title"])
     assert ssh["severity"] == "HIGH" and "actively exploited" in ssh["title"]
     assert "CVE-2024-6387" in ssh["detail"] and "confirm" in ssh["detail"]
-    assert b["posture_reason"].startswith("1 close approach under 5 km")
+    assert b["posture_reason"].startswith("ASTRA-1 has 1 close approach under 10 km (closest 0.6 km with DEB)")
     assert "known CVEs in software you run" in b["posture_reason"] and b["posture_reason"].endswith(".")
 
 
@@ -300,3 +300,24 @@ async def test_briefing_endpoint(client):
     assert b["posture"] == "HIGH"
     assert b["attention"][0]["kind"] == "conjunction"
     assert {f["id"] for f in b["feeds"]} >= {"satellites", "conjunctions"}
+
+
+def test_briefing_prioritises_own_assets_over_catalog():
+    events = [
+        ev("CONJUNCTION", payload={"primary": "SAOCOM 1B", "secondary": "SL-14 R/B", "primary_norad": 46265,
+                                   "secondary_norad": 15945, "miss_distance_km": 1.66, "tca": "2026-12-10T00:11:23Z"}),
+        ev("CONJUNCTION", payload={"primary": "SL-16 R/B", "secondary": "SL-16 R/B", "primary_norad": 16182,
+                                   "secondary_norad": 17590, "miss_distance_km": 1.71, "tca": "2026-12-08T13:59:16Z"}),
+        ev("CONJUNCTION", payload={"primary": "ASTRA-1", "secondary": "ACS3", "primary_norad": 99001,
+                                   "secondary_norad": 59588, "miss_distance_km": 5.3, "relative_speed_km_s": 11.39,
+                                   "tca": "2026-12-08T00:32:06Z", "ric_km": {"radial": -0.399}}),
+    ]
+    b = osint.briefing(events, now=T0)
+    conj = [i for i in b["attention"] if i["kind"] == "conjunction"]
+    assert len(conj) == 1 and conj[0]["title"] == "ASTRA-1: close approach with ACS3"
+    assert conj[0]["severity"] == "MEDIUM" and "radial separation 0.399 km" in conj[0]["detail"]
+    cat = [i for i in b["attention"] if i["kind"] == "catalog_conjunction"]
+    assert cat[0]["severity"] == "LOW" and cat[0]["title"].startswith("2 close approaches under 5 km")
+    assert b["posture"] == "GUARDED"           # others' near misses don't raise our posture
+    # same-named pairs at different TCAs stay distinct encounters
+    assert len(osint.space_sa(events)["conjunctions"]) == 3

@@ -5,6 +5,9 @@
 // with SGP4 (satellite.js) from its real TLE. No WebGL, no Cesium Ion, no
 // network beyond the one texture: it renders the same everywhere.
 //
+// Time comes from an optional shared clock (scrub / speed up / pause), so the
+// same globe shows "now" or replays an encounter at its closest approach.
+//
 // Coordinates: world (X, Y, Z) with Y toward the north pole and Z through
 // (0°N, 0°E); view space has z toward the viewer. The view is centred on
 // (lon0, lat0): view = Rx(lat0) · Ry(-lon0) · world.
@@ -14,6 +17,7 @@ import { CATEGORY } from './fmt';
 
 const D2R = Math.PI / 180;
 const RE_KM = 6371;
+const PAIR_COLORS = ['#F0B341', '#FF6B6B'];
 
 function sunDirection(date) {
   // Low-precision solar ephemeris (~0.01°), plenty for a terminator.
@@ -28,18 +32,19 @@ function sunDirection(date) {
   return [Math.cos(dec) * Math.sin(lon), Math.sin(dec), Math.cos(dec) * Math.cos(lon)];
 }
 
-function geodetic(satrec, date) {
+function state(satrec, date) {
   const pv = satellite.propagate(satrec, date);
   if (!pv || !pv.position) return null;
   const g = satellite.eciToGeodetic(pv.position, satellite.gstime(date));
   if (!Number.isFinite(g.latitude) || !Number.isFinite(g.height) || g.height < 80) return null;
-  return { lat: g.latitude, lon: g.longitude, alt: g.height };
+  return { lat: g.latitude, lon: g.longitude, alt: g.height, eci: pv.position };
 }
 
 const wrapPi = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export default function OrbitalGlobe({
   satellites = [], selectedId = null, onSelect, highlight = {}, height = 460,
+  clock = null, pair = null, station = null, onPairDistance,
   // The static preview inlines the texture and sets window.__OG_EARTH__.
   textureUrl = (typeof window !== 'undefined' && window.__OG_EARTH__) || '/osint/earth.jpg', showLegend = true,
 }) {
@@ -47,9 +52,8 @@ export default function OrbitalGlobe({
   const canvasRef = useRef(null);
   const infoRef = useRef(null);
   const props = useRef({});
-  props.current = { selectedId, onSelect, highlight };
+  props.current = { selectedId, onSelect, highlight, clock, pair, station, onPairDistance };
 
-  // One record per object with a usable TLE.
   const recs = useMemo(() => {
     const out = [];
     for (const s of satellites) {
@@ -57,7 +61,7 @@ export default function OrbitalGlobe({
       try {
         const satrec = satellite.twoline2satrec(s.tle.line1, s.tle.line2);
         if (satrec.error) continue;
-        out.push({ sat: s, satrec, id: s.norad_id, name: s.sat_name, cat: s.category || 'payload',
+        out.push({ sat: s, satrec, id: s.norad_id, name: s.sat_name, cat: s.category || 'payload', own: !!s.own,
           periodMin: s.elements?.period_min || (2 * Math.PI) / satrec.no });
       } catch { /* skip malformed TLE */ }
     }
@@ -71,14 +75,14 @@ export default function OrbitalGlobe({
     const wrap = wrapRef.current;
     const ctx = canvas.getContext('2d');
     const st = {
-      lon0: -60 * D2R, lat0: 18 * D2R, target: null, lastInteract: 0,
+      lon0: -30 * D2R, lat0: 22 * D2R, target: null, lastInteract: 0,
       drag: null, hover: null, size: 0, dpr: 1, R: 0, cx: 0, cy: 0,
       tex: null, buf: null, bufCtx: null, img: null, vx: null, vy: null, vz: null, idx: null, n: 0, B: 0,
-      sun: sunDirection(new Date()), sunAt: 0, posAt: 0, track: null, trackFor: null, trackAt: 0,
-      lastRot: null, raf: 0, lastT: performance.now(), selectedSeen: null, alive: true,
+      sun: null, sunAt: -1e15, posAt: -1e15, tracks: {}, focusKey: null,
+      lastRot: null, raf: 0, lastT: performance.now(), alive: true, lastDistAt: 0,
     };
+    const simNow = () => (props.current.clock ? props.current.clock.now() : Date.now());
 
-    // --- texture
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
@@ -91,7 +95,6 @@ export default function OrbitalGlobe({
     };
     img.src = textureUrl;
 
-    // --- sizing: precompute the view-space sphere point for each disk pixel
     function resize() {
       const w = wrap.clientWidth;
       const size = Math.max(160, Math.min(w, height));
@@ -123,9 +126,8 @@ export default function OrbitalGlobe({
     ro.observe(wrap);
     resize();
 
-    // --- globe raster
     function renderEarth() {
-      if (!st.tex || !st.img) return;
+      if (!st.tex || !st.img || !st.sun) return;
       const { data: T, w: TW, h: TH } = st.tex;
       const out = st.img.data;
       const cl = Math.cos(st.lon0), sl = Math.sin(st.lon0), cp = Math.cos(st.lat0), sp = Math.sin(st.lat0);
@@ -161,8 +163,7 @@ export default function OrbitalGlobe({
       const cl = Math.cos(st.lon0), sl = Math.sin(st.lon0), cp = Math.cos(st.lat0), sp = Math.sin(st.lat0);
       const x1 = X * cl - Z * sl, z1 = X * sl + Z * cl;
       const y = Y * cp - z1 * sp, z = Y * sp + z1 * cp, x = x1;
-      const vis = z > 0 || x * x + y * y > 1;
-      return { sx: st.cx + x * st.R, sy: st.cy - y * st.R, z, vis };
+      return { sx: st.cx + x * st.R, sy: st.cy - y * st.R, z, vis: z > 0 || x * x + y * y > 1 };
     }
 
     function drawGraticule() {
@@ -185,69 +186,103 @@ export default function OrbitalGlobe({
       }
     }
 
-    function updatePositions(now) {
-      const date = new Date(now);
+    function updatePositions(t) {
+      const date = new Date(t);
       for (const r of recsRef.current) {
-        const g = geodetic(r.satrec, date);
+        const g = state(r.satrec, date);
         r.ok = !!g;
-        if (g) { r.lat = g.lat; r.lon = g.lon; r.alt = g.alt; }
+        if (g) { r.lat = g.lat; r.lon = g.lon; r.alt = g.alt; r.eci = g.eci; }
       }
     }
 
-    function updateTrack(now) {
-      const sel = recsRef.current.find((r) => r.id === props.current.selectedId);
-      if (!sel) { st.track = null; return; }
+    function trackFor(rec, t) {
       const pts = [];
       const steps = 180;
-      const span = Math.min(sel.periodMin, 24 * 60) * 60000;
-      for (let i = 0; i <= steps; i++) {
-        const g = geodetic(sel.satrec, new Date(now - span * 0.15 + (span * i) / steps));
-        pts.push(g);
-      }
-      st.track = pts; st.trackFor = sel.id;
+      const span = Math.min(rec.periodMin, 24 * 60) * 60000;
+      for (let i = 0; i <= steps; i++) pts.push(state(rec.satrec, new Date(t - span * 0.15 + (span * i) / steps)));
+      return pts;
     }
 
-    function frame(t) {
+    function drawTrack(pts, color) {
+      if (!pts) return;
+      ctx.lineWidth = 1.5 * st.dpr;
+      let prev = null;
+      for (const g of pts) {
+        if (!g) { prev = null; continue; }
+        const p = project(g.lat, g.lon, 1 + g.alt / RE_KM);
+        if (prev && Math.abs(p.sx - prev.sx) < st.R) {
+          ctx.globalAlpha = p.vis && prev.vis ? 0.85 : 0.18;
+          ctx.strokeStyle = color;
+          ctx.beginPath(); ctx.moveTo(prev.sx, prev.sy); ctx.lineTo(p.sx, p.sy); ctx.stroke();
+        }
+        prev = p;
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    const label = (r, color, text) => {
+      if (!r?.vis) return;
+      ctx.font = `600 ${11 * st.dpr}px "IBM Plex Sans", system-ui, sans-serif`;
+      const t = text || r.name;
+      const tw = ctx.measureText(t).width;
+      const x = r.sx + 9 * st.dpr, y = r.sy - 9 * st.dpr;
+      ctx.fillStyle = 'rgba(9,13,20,0.85)';
+      ctx.fillRect(x - 4 * st.dpr, y - 11 * st.dpr, tw + 8 * st.dpr, 16 * st.dpr);
+      ctx.fillStyle = color;
+      ctx.fillText(t, x, y + 1 * st.dpr);
+    };
+
+    function frame(tFrame) {
       if (!st.alive) return;
-      const dt = Math.min(0.1, (t - st.lastT) / 1000);
-      st.lastT = t;
-      const now = Date.now();
-      if (now - st.sunAt > 30000) { st.sun = sunDirection(new Date(now)); st.sunAt = now; st.lastRot = null; }
-      if (now - st.posAt > 1000) { updatePositions(now); st.posAt = now; }
+      const dt = Math.min(0.1, (tFrame - st.lastT) / 1000);
+      st.lastT = tFrame;
+      const P = props.current;
+      const now = simNow();
+      const fast = P.clock && (!P.clock.live);
+      if (Math.abs(now - st.sunAt) > 30000) { st.sun = sunDirection(new Date(now)); st.sunAt = now; st.lastRot = null; }
+      if (fast || Date.now() - st.posAt > 1000) { updatePositions(now); st.posAt = Date.now(); }
 
-      // centre on a newly selected object
-      const selId = props.current.selectedId;
-      if (selId !== st.selectedSeen) {
-        st.selectedSeen = selId;
-        const r = recsRef.current.find((x) => x.id === selId);
+      const pairIds = P.pair || [];
+      const focusKey = pairIds.length ? `pair:${pairIds.join(',')}` : P.selectedId != null ? `sel:${P.selectedId}` : null;
+      if (focusKey !== st.focusKey) {
+        st.focusKey = focusKey; st.tracks = {};
+        const r = recsRef.current.find((x) => x.id === (pairIds[0] ?? P.selectedId));
         if (r?.ok) st.target = { lon: r.lon, lat: Math.max(-1.1, Math.min(1.1, r.lat)) };
-        st.track = null;
       }
-      if (selId != null && (st.trackFor !== selId || now - st.trackAt > 15000 || !st.track)) {
-        updateTrack(now); st.trackAt = now;
+      const focusIds = pairIds.length ? pairIds : P.selectedId != null ? [P.selectedId] : [];
+      for (const id of focusIds) {
+        const tr = st.tracks[id];
+        if (!tr || Math.abs(now - tr.t) > 10 * 60000) {
+          const r = recsRef.current.find((x) => x.id === id);
+          st.tracks[id] = r ? { t: now, pts: trackFor(r, now) } : { t: now, pts: null };
+        }
       }
-      if (selId == null) st.track = null;
 
+      if (pairIds.length) {
+        // keep the encounter in view as it plays
+        const r = recsRef.current.find((x) => x.id === pairIds[0]);
+        if (r?.ok && !st.drag && Date.now() - st.lastInteract > 2500) {
+          st.target = { lon: r.lon, lat: Math.max(-1.1, Math.min(1.1, r.lat)) };
+        }
+      }
       if (st.target) {
         const dl = wrapPi(st.target.lon - st.lon0), dp = st.target.lat - st.lat0;
         st.lon0 += dl * Math.min(1, dt * 4); st.lat0 += dp * Math.min(1, dt * 4);
         if (Math.abs(dl) < 0.002 && Math.abs(dp) < 0.002) st.target = null;
-      } else if (!st.drag && now - st.lastInteract > 3000 && selId == null) {
+      } else if (!st.drag && Date.now() - st.lastInteract > 3000 && !focusIds.length) {
         st.lon0 = wrapPi(st.lon0 + dt * 3.5 * D2R);
       }
 
-      const rotKey = `${st.lon0.toFixed(4)}|${st.lat0.toFixed(4)}`;
+      const rotKey = `${st.lon0.toFixed(4)}|${st.lat0.toFixed(4)}|${st.sunAt}`;
       if (rotKey !== st.lastRot) { renderEarth(); st.lastRot = rotKey; }
 
-      const W = canvas.width, H = canvas.height;
-      ctx.clearRect(0, 0, W, H);
-      // atmosphere
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
       const glow = ctx.createRadialGradient(st.cx, st.cy, st.R * 0.96, st.cx, st.cy, st.R * 1.12);
       glow.addColorStop(0, 'rgba(108,198,238,0.28)');
       glow.addColorStop(1, 'rgba(108,198,238,0)');
       ctx.fillStyle = glow;
       ctx.beginPath(); ctx.arc(st.cx, st.cy, st.R * 1.12, 0, Math.PI * 2); ctx.fill();
-      if (st.tex) {
+      if (st.tex && st.sun) {
         ctx.imageSmoothingEnabled = true;
         ctx.drawImage(st.buf, st.cx - st.R, st.cy - st.R, 2 * st.R, 2 * st.R);
       } else {
@@ -257,24 +292,22 @@ export default function OrbitalGlobe({
       ctx.beginPath(); ctx.arc(st.cx, st.cy, st.R, 0, Math.PI * 2); ctx.stroke();
       drawGraticule();
 
-      // selected orbit
-      if (st.track) {
-        ctx.lineWidth = 1.5 * st.dpr;
-        let prev = null;
-        for (const g of st.track) {
-          if (!g) { prev = null; continue; }
-          const p = project(g.lat, g.lon, 1 + g.alt / RE_KM);
-          if (prev && Math.abs(p.sx - prev.sx) < st.R) {
-            ctx.strokeStyle = p.vis && prev.vis ? 'rgba(240,179,65,0.85)' : 'rgba(240,179,65,0.18)';
-            ctx.beginPath(); ctx.moveTo(prev.sx, prev.sy); ctx.lineTo(p.sx, p.sy); ctx.stroke();
-          }
-          prev = p;
+      // ground station
+      if (P.station) {
+        const g = project(P.station.lat * D2R, P.station.lon * D2R, 1.001);
+        if (g.z > 0) {
+          ctx.fillStyle = '#45C99A'; ctx.strokeStyle = '#090D14'; ctx.lineWidth = 1.5 * st.dpr;
+          const s = 5 * st.dpr;
+          ctx.beginPath(); ctx.moveTo(g.sx, g.sy - s); ctx.lineTo(g.sx + s, g.sy); ctx.lineTo(g.sx, g.sy + s); ctx.lineTo(g.sx - s, g.sy); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          label({ vis: true, sx: g.sx, sy: g.sy }, '#45C99A', P.station.name);
         }
       }
 
-      // objects
-      const hl = props.current.highlight || {};
-      const pulse = 0.5 + 0.5 * Math.sin(t / 380);
+      focusIds.forEach((id, i) => drawTrack(st.tracks[id]?.pts, pairIds.length ? PAIR_COLORS[i] : PAIR_COLORS[0]));
+
+      const hl = P.highlight || {};
+      const pulse = 0.5 + 0.5 * Math.sin(tFrame / 380);
       let visible = 0;
       for (const r of recsRef.current) {
         r.vis = false;
@@ -283,47 +316,57 @@ export default function OrbitalGlobe({
         r.sx = p.sx; r.sy = p.sy; r.vis = p.vis;
         if (!p.vis) continue;
         visible++;
-        const col = (CATEGORY[r.cat] || CATEGORY.payload).hex;
-        const size = (r.cat === 'payload' ? 2.4 : 1.7) * st.dpr;
-        ctx.globalAlpha = r.cat === 'rocket_body' ? 0.7 : 1;
+        const dim = pairIds.length && !pairIds.includes(r.id);
+        const col = r.own ? '#F0B341' : (CATEGORY[r.cat] || CATEGORY.payload).hex;
+        const size = (r.own ? 3.4 : r.cat === 'payload' ? 2.4 : 1.7) * st.dpr;
+        ctx.globalAlpha = dim ? 0.25 : r.cat === 'rocket_body' ? 0.7 : 1;
         ctx.fillStyle = col;
         ctx.beginPath(); ctx.arc(p.sx, p.sy, size, 0, Math.PI * 2); ctx.fill();
         ctx.globalAlpha = 1;
-        const h = hl[r.name];
-        if (h) {
-          ctx.strokeStyle = h === 'CRITICAL' ? `rgba(255,90,95,${0.45 + 0.55 * pulse})` : `rgba(255,154,61,${0.45 + 0.55 * pulse})`;
+        const h = hl[r.id];
+        if (h && !pairIds.length) {
+          ctx.strokeStyle = h === 'CRITICAL' ? `rgba(255,90,95,${0.45 + 0.55 * pulse})`
+            : h === 'HIGH' ? `rgba(255,154,61,${0.45 + 0.55 * pulse})` : `rgba(242,203,76,${0.4 + 0.5 * pulse})`;
           ctx.lineWidth = 1.5 * st.dpr;
           ctx.beginPath(); ctx.arc(p.sx, p.sy, (6 + 3 * pulse) * st.dpr, 0, Math.PI * 2); ctx.stroke();
         }
       }
 
-      const label = (r, strong) => {
-        if (!r?.vis) return;
-        ctx.font = `${strong ? 600 : 500} ${11 * st.dpr}px "IBM Plex Sans", system-ui, sans-serif`;
-        const text = r.name;
-        const tw = ctx.measureText(text).width;
-        const x = r.sx + 9 * st.dpr, y = r.sy - 9 * st.dpr;
-        ctx.fillStyle = 'rgba(9,13,20,0.82)';
-        ctx.fillRect(x - 4 * st.dpr, y - 11 * st.dpr, tw + 8 * st.dpr, 16 * st.dpr);
-        ctx.fillStyle = strong ? '#F0B341' : '#E6EBF2';
-        ctx.fillText(text, x, y + 1 * st.dpr);
-      };
-      const sel = recsRef.current.find((x) => x.id === selId);
-      if (sel?.vis) {
-        ctx.strokeStyle = '#F0B341'; ctx.lineWidth = 2 * st.dpr;
-        ctx.beginPath(); ctx.arc(sel.sx, sel.sy, 7 * st.dpr, 0, Math.PI * 2); ctx.stroke();
-        label(sel, true);
+      // encounter: both objects, the line between them, live separation
+      if (pairIds.length === 2) {
+        const [a, b] = pairIds.map((id) => recsRef.current.find((x) => x.id === id));
+        if (a?.ok && b?.ok) {
+          const d = Math.hypot(a.eci.x - b.eci.x, a.eci.y - b.eci.y, a.eci.z - b.eci.z);
+          if (a.vis && b.vis) {
+            ctx.strokeStyle = 'rgba(230,235,242,0.6)'; ctx.setLineDash([4 * st.dpr, 4 * st.dpr]); ctx.lineWidth = 1 * st.dpr;
+            ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke(); ctx.setLineDash([]);
+          }
+          [a, b].forEach((r, i) => {
+            if (!r.vis) return;
+            ctx.strokeStyle = PAIR_COLORS[i]; ctx.lineWidth = 2 * st.dpr;
+            ctx.beginPath(); ctx.arc(r.sx, r.sy, 7 * st.dpr, 0, Math.PI * 2); ctx.stroke();
+          });
+          label(a, PAIR_COLORS[0]);
+          label({ ...b, sy: b.sy + 22 * st.dpr }, PAIR_COLORS[1], b.name);
+          if (P.onPairDistance && Date.now() - st.lastDistAt > 200) { st.lastDistAt = Date.now(); P.onPairDistance(d); }
+        }
+      } else {
+        const sel = recsRef.current.find((x) => x.id === P.selectedId);
+        if (sel?.vis) {
+          ctx.strokeStyle = '#F0B341'; ctx.lineWidth = 2 * st.dpr;
+          ctx.beginPath(); ctx.arc(sel.sx, sel.sy, 7 * st.dpr, 0, Math.PI * 2); ctx.stroke();
+          label(sel, '#F0B341');
+        }
+        for (const r of recsRef.current) if (r.own && r.vis && r.id !== P.selectedId) label(r, '#F0B341');
       }
-      if (st.hover && st.hover !== sel) label(st.hover, false);
+      if (st.hover && !(pairIds.includes(st.hover.id))) label(st.hover, '#E6EBF2');
 
       if (infoRef.current) {
-        const d = new Date(now).toISOString();
-        infoRef.current.textContent = `${recsRef.current.length} objects · ${visible} in view · SGP4 · ${d.slice(11, 19)} UTC`;
+        infoRef.current.textContent = `${recsRef.current.length} objects · ${visible} in view · SGP4`;
       }
       st.raf = requestAnimationFrame(frame);
     }
 
-    // --- interaction
     const pos = (e) => {
       const b = canvas.getBoundingClientRect();
       return { x: (e.clientX - b.left) * st.dpr, y: (e.clientY - b.top) * st.dpr };
@@ -385,20 +428,20 @@ export default function OrbitalGlobe({
     <div ref={wrapRef} className="relative w-full select-none" style={{ height }}>
       <canvas ref={canvasRef} className="block touch-none" style={{ cursor: 'grab' }}
         aria-label="Interactive globe of tracked satellites. Drag to rotate, click an object for details." role="img" />
-      <div className="absolute left-3 top-3 font-mono text-[11px] text-og-mute tnum" ref={infoRef} />
+      <div className="absolute left-3 top-3 font-mono text-[11px] text-og-mute tnum bg-og-bg/70 px-1.5 py-0.5" ref={infoRef} />
       {showLegend && (
-        <div className="absolute left-3 bottom-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-og-dim">
+        <div className="absolute left-3 bottom-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-og-dim bg-og-bg/70 px-2 py-1">
+          <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-og-amber" />Astra-1 (ours)</span>
           {Object.entries(CATEGORY).map(([k, c]) => (
             <span key={k} className="inline-flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full" style={{ background: c.hex }} />{c.label}
             </span>
           ))}
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full border-2 border-og-crit" />Close approach
-          </span>
+          <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full border-2 border-og-crit" />Close approach</span>
+          {station && <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rotate-45 bg-og-low" />Ground station</span>}
         </div>
       )}
-      <div className="absolute right-3 bottom-3 text-[11px] text-og-mute">Drag to rotate · click an object</div>
+      <div className="absolute right-3 bottom-3 text-[11px] text-og-mute bg-og-bg/70 px-1.5 py-0.5">Drag to rotate · click an object</div>
     </div>
   );
 }

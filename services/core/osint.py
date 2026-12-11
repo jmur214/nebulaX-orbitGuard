@@ -73,6 +73,11 @@ def orbital_elements(line2: str) -> Optional[dict]:
             "perigee_km": round(peri), "regime": regime}
 
 
+# Satellites this operator flies (the Range's Astra-1). Their close approaches
+# drive the posture; the rest of the catalog is summarised.
+OWN_ASSETS = ["ASTRA-1"]
+
+
 def object_category(name: str) -> str:
     """CelesTrak names encode the object class: rocket bodies ("R/B") and
     debris ("DEB"); everything else is a payload."""
@@ -97,11 +102,15 @@ def satellites(events: List[dict]) -> List[dict]:
     for e in latest.values():
         p = e.get("payload") or {}
         tle = p.get("tle") if isinstance(p.get("tle"), dict) else None
+        cat = p.get("satcat") or {}
         out.append({
             "sat_name": p.get("sat_name"),
             "norad_id": p.get("norad_id"),
             "country": p.get("country", "UNK"),
-            "category": object_category(p.get("sat_name")),
+            "category": cat.get("category") or object_category(p.get("sat_name")),
+            "satcat": cat or None,
+            "downlinks": p.get("downlinks"),
+            "own": p.get("sat_name") in OWN_ASSETS,
             "geo_lat": p.get("geo_lat"),
             "geo_lng": p.get("geo_lng"),
             "geo_alt": p.get("geo_alt"),
@@ -209,9 +218,14 @@ def iocs(events: List[dict]) -> List[dict]:
 
 def space_sa(events: List[dict]) -> dict:
     """Space situational awareness: conjunctions, launches, latest space weather."""
-    conj = _latest_by(events, "CONJUNCTION",
-                      lambda e: f"{(e.get('payload') or {}).get('primary')}|"
-                                f"{(e.get('payload') or {}).get('secondary')}")
+    # One encounter = a pair at a time of closest approach. Key on NORAD ids
+    # where present: catalog names repeat ("SL-16 R/B").
+    def _ckey(e):
+        p = e.get("payload") or {}
+        a = p.get("primary_norad") or p.get("primary")
+        b = p.get("secondary_norad") or p.get("secondary")
+        return f"{a}|{b}|{p.get('tca')}"
+    conj = _latest_by(events, "CONJUNCTION", _ckey)
     conjunctions = sorted(
         ((e.get("payload") or {}) for e in conj.values()),
         key=lambda p: (p.get("miss_distance_km") if p.get("miss_distance_km") is not None else 1e9))
@@ -379,7 +393,7 @@ FEEDS = [
      "event_type": "LAUNCH_UPCOMING", "expect_min": 60},
     {"id": "space_weather", "label": "Space weather", "source": "NOAA SWPC",
      "event_type": "SPACE_WEATHER", "expect_min": 60},
-    {"id": "conjunctions", "label": "Conjunctions", "source": "SOCRATES / CDM",
+    {"id": "conjunctions", "label": "Conjunction screening", "source": "OrbitGuard SGP4 screening",
      "event_type": "CONJUNCTION", "expect_min": 60},
     {"id": "rf", "label": "RF / GNSS", "source": "RTL-SDR ground station",
      "event_type": "GNSS_INTERFERENCE", "expect_min": 10},
@@ -422,15 +436,43 @@ def briefing(events: List[dict], watch_hits: Optional[List[dict]] = None,
     items = []
     space = space_sa(events)
 
+    own_conj, other_conj = [], []
     for c in space["conjunctions"]:
         miss = c.get("miss_distance_km")
-        if miss is None or miss >= 5:
+        if miss is None:
             continue
-        items.append(_item("CRITICAL" if miss < 1 else "HIGH", "conjunction",
-                           f"Close approach: {c.get('primary')} and {c.get('secondary')}",
-                           f"{miss} km predicted miss distance"
-                           + (f", closest approach {c['tca']}" if c.get("tca") else ""),
-                           {"type": "satellite", "id": c.get("primary")}))
+        mine = c.get("primary") in OWN_ASSETS or c.get("secondary") in OWN_ASSETS
+        (own_conj if mine else other_conj).append(c)
+    for c in own_conj:
+        miss = c["miss_distance_km"]
+        if miss >= 10:
+            continue
+        asset = c["primary"] if c.get("primary") in OWN_ASSETS else c.get("secondary")
+        other = c.get("secondary") if asset == c.get("primary") else c.get("primary")
+        ric = c.get("ric_km") or {}
+        detail = f"{miss} km predicted miss"
+        if c.get("tca"):
+            detail += f" at {c['tca']}"
+        if c.get("relative_speed_km_s"):
+            detail += f", {c['relative_speed_km_s']} km/s relative"
+        if ric.get("radial") is not None:
+            detail += f", radial separation {abs(ric['radial'])} km"
+        items.append(_item("CRITICAL" if miss < 1 else "HIGH" if miss < 5 else "MEDIUM", "conjunction",
+                           f"{asset}: close approach with {other}", detail + ".",
+                           {"type": "conjunction", "id": c.get("tca"),
+                            "pair": [c.get("primary_norad") or c.get("primary"),
+                                     c.get("secondary_norad") or c.get("secondary")]}))
+    close_others = [c for c in other_conj if c["miss_distance_km"] < 5]
+    if close_others:
+        top = close_others[0]
+        items.append(_item("LOW", "catalog_conjunction",
+                           f"{len(close_others)} close approach{'es' if len(close_others) != 1 else ''} "
+                           f"under 5 km elsewhere in the catalog",
+                           f"Closest: {top.get('primary')} and {top.get('secondary')}, "
+                           f"{top['miss_distance_km']} km at {top.get('tca')}.",
+                           {"type": "conjunction", "id": top.get("tca"),
+                            "pair": [top.get("primary_norad") or top.get("primary"),
+                                     top.get("secondary_norad") or top.get("secondary")]}))
 
     # Inventory matching is by product, not version, so group by asset and say
     # "verify" rather than claiming each CVE definitely applies.
@@ -483,7 +525,11 @@ def briefing(events: List[dict], watch_hits: Optional[List[dict]] = None,
         grouped.setdefault(str(w_.get("label") or w_.get("value")), []).append(h)
     for label, hs in grouped.items():
         worst = max(hs, key=lambda h: _RANK.get(h.get("severity", "INFO"), 0))
-        items.append(_item(worst.get("severity", "INFO"), "watch",
+        # A watch flags something for you; the underlying signal (conjunction,
+        # KEV, exposure) carries its own item, so a watch alone tops out at HIGH.
+        sev = worst.get("severity", "INFO")
+        sev = "HIGH" if _RANK.get(sev, 0) > _RANK["HIGH"] else sev
+        items.append(_item(sev, "watch",
                            f"Watchlist: {label}",
                            worst.get("reason", "") + (f" (+{len(hs) - 1} more matches)" if len(hs) > 1 else ""),
                            {"type": "watch", "id": label}))
@@ -506,9 +552,13 @@ def briefing(events: List[dict], watch_hits: Optional[List[dict]] = None,
     reasons = []
     def _n(n, one, many):
         return f"{n} {one if n == 1 else many}"
-    n_conj = sum(1 for i in items if i["kind"] == "conjunction")
-    if n_conj:
-        reasons.append(f"{_n(n_conj, 'close approach', 'close approaches')} under 5 km")
+    own_close = [c for c in own_conj if c["miss_distance_km"] < 10]
+    if own_close:
+        c = own_close[0]
+        asset = c["primary"] if c.get("primary") in OWN_ASSETS else c.get("secondary")
+        other = c.get("secondary") if asset == c.get("primary") else c.get("primary")
+        reasons.append(f"{asset} has {_n(len(own_close), 'close approach', 'close approaches')} under 10 km "
+                       f"(closest {c['miss_distance_km']} km with {other})")
     if exposed:
         reasons.append(f"{_n(len(exposed), 'known CVE', 'known CVEs')} in software you run, "
                        f"{sum(1 for c in exposed if c['kev'])} actively exploited")
@@ -524,4 +574,5 @@ def briefing(events: List[dict], watch_hits: Optional[List[dict]] = None,
         "feeds": feeds(events, now),
         "space_weather": w or None,
         "inventory": [{"asset": i["asset"], "role": i["role"]} for i in DEFAULT_INVENTORY],
+        "own_assets": OWN_ASSETS,
     }
